@@ -134,3 +134,74 @@ export const ReserveInputSchema = z.object({
 export const VerifyPickupSchema = z.object({
   code: z.string().trim().min(5, "Enter or scan a valid pickup code").max(300),
 });
+
+export const ListingPatchSchema = z
+  .object({
+    food_name: z.string().trim().min(2).max(120).optional(),
+    total_quantity: z.number().int().positive().max(10000).optional(),
+    unit: z.string().trim().min(1).max(30).optional(),
+    food_type: FoodTypeEnum.optional(),
+    allergen_status: AllergenStatusEnum.optional(),
+    allergens: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    pickup_address: z.string().trim().min(3).max(300).optional(),
+    collection_deadline: z
+      .string()
+      .refine((val) => !Number.isNaN(Date.parse(val)), {
+        message: "Valid collection deadline is required",
+      })
+      .optional(),
+    food_expiry: z
+      .string()
+      .refine((val) => !Number.isNaN(Date.parse(val)), {
+        message: "Food expiry must be a valid date/time",
+      })
+      .nullable()
+      .optional(),
+    notes: z.string().trim().max(400).nullable().optional(),
+  })
+  .strict();
+
+export const ProfileUpdateSchema = z
+  .object({
+    name: z.string().trim().min(1, "Name is required").max(120),
+    organisation_name: z.string().trim().max(160).optional().default(""),
+    contact_phone: z.string().trim().max(40).optional().default(""),
+  })
+  .strict();
+
+export const VerificationRequestSchema = z
+  .object({
+    verification_type: z.enum(["organisation", "student", "ngo"]).default("organisation"),
+    details: z.record(z.string(), z.unknown()).default({}),
+  })
+  .strict();
+
+export const AdminVerificationDecisionSchema = z
+  .object({
+    status: z.enum(["approved", "rejected"]),
+    note: z.string().trim().max(500).optional(),
+  })
+  .superRefine((val, ctx) => {
+    if (val.status === "rejected" && (!val.note || val.note.length < 3)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["note"],
+        message: "A rejection note is required.",
+      });
+    }
+  });
+
+export const ReportCreateSchema = z
+  .object({
+    listing_id: z.string().min(1).nullable().optional(),
+    claim_id: z.string().min(1).nullable().optional(),
+    reason: z.string().trim().min(5, "Please describe the issue (min 5 chars)").max(1000),
+  })
+  .strict();
+
+export const AdminReportDecisionSchema = z
+  .object({
+    status: z.enum(["resolved", "dismissed"]),
+    resolution_note: z.string().trim().max(500).optional(),
+  })
+  .strict();

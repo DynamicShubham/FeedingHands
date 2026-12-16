@@ -171,6 +171,10 @@ function buildSeedState(): StoreState {
         created_at: pastIso(0.15),
       },
     ],
+    verifications: [],
+    reports: [],
+    idempotency_keys: [],
+    profile_overrides: {},
   };
 }
 
@@ -186,7 +190,7 @@ function loadFromDisk(): StoreState {
   try {
     if (fs.existsSync(DATA_FILE)) {
       const raw = fs.readFileSync(DATA_FILE, "utf-8");
-      const parsed = JSON.parse(raw) as StoreState;
+      const parsed = JSON.parse(raw) as Partial<StoreState>;
       if (
         parsed &&
         Array.isArray(parsed.listings) &&
@@ -194,7 +198,16 @@ function loadFromDisk(): StoreState {
         Array.isArray(parsed.pickup_tokens) &&
         Array.isArray(parsed.audit_logs)
       ) {
-        return parsed;
+        return {
+          listings: parsed.listings,
+          claims: parsed.claims,
+          pickup_tokens: parsed.pickup_tokens,
+          audit_logs: parsed.audit_logs,
+          verifications: Array.isArray(parsed.verifications) ? parsed.verifications : [],
+          reports: Array.isArray(parsed.reports) ? parsed.reports : [],
+          idempotency_keys: Array.isArray(parsed.idempotency_keys) ? parsed.idempotency_keys : [],
+          profile_overrides: parsed.profile_overrides ?? {},
+        };
       }
     }
   } catch (err) {

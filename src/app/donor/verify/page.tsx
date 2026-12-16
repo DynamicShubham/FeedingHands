@@ -104,47 +104,35 @@ export default function DonorVerifyPage() {
     setErrorMsg(null);
     if (
       typeof window === "undefined" ||
-      !("BarcodeDetector" in window) ||
       !navigator.mediaDevices?.getUserMedia
     ) {
       setErrorMsg(
-        "Live browser QR camera scanning is not supported in this browser. Please paste the pickup code below."
+        "Camera access is unavailable in this browser. Please paste the pickup code below."
       );
       return;
     }
 
     setCameraActive(true);
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: "environment" },
-      });
-      // Stop immediately if user closes or after 12s; simple detector loop
-      const video = document.createElement("video");
-      video.srcObject = stream;
-      await video.play();
-      // @ts-expect-error BarcodeDetector is experimental in standard DOM lib
-      const detector = new window.BarcodeDetector({ formats: ["qr_code"] });
-      let attempts = 0;
-      const timer = setInterval(async () => {
-        attempts += 1;
-        try {
-          const codes = await detector.detect(video);
-          if (codes.length > 0 && codes[0].rawValue) {
-            setCode(codes[0].rawValue);
-            clearInterval(timer);
-            stream.getTracks().forEach((t) => t.stop());
-            setCameraActive(false);
-          } else if (attempts > 25) {
-            clearInterval(timer);
-            stream.getTracks().forEach((t) => t.stop());
-            setCameraActive(false);
-          }
-        } catch {
-          clearInterval(timer);
-          stream.getTracks().forEach((t) => t.stop());
+      const { Html5Qrcode } = await import("html5-qrcode");
+      const scanner = new Html5Qrcode("fh-qr-reader");
+      await scanner.start(
+        { facingMode: "environment" },
+        { fps: 10, qrbox: { width: 220, height: 220 } },
+        async (decodedText) => {
+          setCode(decodedText.trim());
           setCameraActive(false);
+          try {
+            await scanner.stop();
+            scanner.clear();
+          } catch {
+            // ignore cleanup errors
+          }
+        },
+        () => {
+          // ignore per-frame non-match
         }
-      }, 400);
+      );
     } catch {
       setCameraActive(false);
       setErrorMsg(
@@ -208,6 +196,11 @@ export default function DonorVerifyPage() {
             {cameraActive ? "Scanning..." : "Scan with Camera"}
           </button>
         </div>
+
+        <div
+          id="fh-qr-reader"
+          className={cameraActive ? "overflow-hidden rounded-lg border border-stone-200" : "hidden"}
+        />
 
         <input
           id="pickup-code-input"

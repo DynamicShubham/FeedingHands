@@ -13,6 +13,7 @@ export type ErrorCode =
   | "TOKEN_USED"
   | "AI_UNAVAILABLE"
   | "GEOCODING_UNAVAILABLE"
+  | "RATE_LIMITED"
   | "INTERNAL";
 
 export class AppError extends Error {

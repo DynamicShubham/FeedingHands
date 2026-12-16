@@ -30,10 +30,11 @@ export type LocationVerificationMode = "geocoded" | "manual_text_confirmed";
 export interface DemoAccount {
   id: string;
   name: string;
-  role: "donor" | "claimer";
+  role: Role;
   organisation_name: string;
+  contact_phone?: string;
   verification_status: VerificationStatus;
-  is_demo: true;
+  is_demo: boolean;
   badge_label: string;
 }
 
@@ -93,10 +94,55 @@ export interface AuditEvent {
   id: string;
   actor_id: string;
   action: string;
-  entity_type: "listing" | "claim" | "pickup_token" | "session";
+  entity_type: "listing" | "claim" | "pickup_token" | "session" | "verification" | "report" | "profile";
   entity_id: string;
   metadata: Record<string, unknown>;
   created_at: string;
+}
+
+export interface VerificationRequest {
+  id: string;
+  user_id: string;
+  user_name: string;
+  user_role: "donor" | "claimer";
+  verification_type: string;
+  details: Record<string, unknown>;
+  status: "pending" | "approved" | "rejected";
+  note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ReportRecord {
+  id: string;
+  reporter_id: string;
+  reporter_name: string;
+  listing_id: string | null;
+  claim_id: string | null;
+  reason: string;
+  status: "open" | "resolved" | "dismissed";
+  resolution_note: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface IdempotencyRecord {
+  user_id: string;
+  key: string;
+  request_hash: string;
+  claim_id: string;
+  created_at: string;
+}
+
+export interface ProfileOverride {
+  name?: string;
+  organisation_name?: string;
+  contact_phone?: string;
+  verification_status?: VerificationStatus;
 }
 
 export interface StoreState {
@@ -104,4 +150,8 @@ export interface StoreState {
   claims: Claim[];
   pickup_tokens: PickupToken[];
   audit_logs: AuditEvent[];
+  verifications: VerificationRequest[];
+  reports: ReportRecord[];
+  idempotency_keys: IdempotencyRecord[];
+  profile_overrides: Record<string, ProfileOverride>;
 }

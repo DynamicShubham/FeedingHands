@@ -29,7 +29,8 @@ export interface EnrichedClaim extends Claim {
 export function reservePortions(
   claimer: DemoAccount,
   listingId: string,
-  quantity: number
+  quantity: number,
+  options?: { idempotencyKey?: string; requestHash?: string }
 ): Claim {
   if (!Number.isInteger(quantity) || quantity <= 0) {
     throw new AppError(
@@ -41,6 +42,29 @@ export function reservePortions(
 
   return mutateStore((state) => {
     expireDueRecords(state);
+
+    if (options?.idempotencyKey) {
+      const existingIdem = state.idempotency_keys.find(
+        (k) => k.user_id === claimer.id && k.key === options.idempotencyKey
+      );
+      if (existingIdem) {
+        if (
+          options.requestHash &&
+          existingIdem.request_hash !== options.requestHash
+        ) {
+          throw new AppError(
+            "INVALID_STATE",
+            409,
+            "Idempotency-Key reused with different reservation parameters."
+          );
+        }
+        const existingClaim = state.claims.find(
+          (c) => c.id === existingIdem.claim_id
+        );
+        if (existingClaim) return existingClaim;
+      }
+    }
+
     const listing = state.listings.find((l) => l.id === listingId);
     if (!listing) {
       throw new AppError("NOT_FOUND", 404, "Donation listing not found.");
@@ -92,6 +116,16 @@ export function reservePortions(
     };
 
     state.claims.unshift(claim);
+    if (options?.idempotencyKey) {
+      state.idempotency_keys.push({
+        user_id: claimer.id,
+        key: options.idempotencyKey,
+        request_hash: options.requestHash ?? "",
+        claim_id: claim.id,
+        created_at: now,
+      });
+    }
+
     state.audit_logs.unshift({
       id: `aud-${crypto.randomUUID().slice(0, 8)}`,
       actor_id: claimer.id,

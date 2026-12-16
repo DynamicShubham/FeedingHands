@@ -29,6 +29,7 @@ export default function ClaimerFeedPage() {
 
   const [query, setQuery] = useState("");
   const [foodType, setFoodType] = useState<FoodType | "all">("all");
+  const [excludeAllergen, setExcludeAllergen] = useState("");
   const [onlyAvailable, setOnlyAvailable] = useState(true);
   const [excludeUnknownAllergens, setExcludeUnknownAllergens] = useState(false);
 
@@ -41,6 +42,9 @@ export default function ClaimerFeedPage() {
       if (excludeUnknownAllergens) {
         params.set("exclude_unknown_allergens", "true");
       }
+      if (excludeAllergen.trim()) {
+        params.set("exclude_allergen", excludeAllergen.trim());
+      }
       if (query.trim()) params.set("q", query.trim());
 
       const res = await fetch(`/api/listings?${params.toString()}`, {
@@ -51,7 +55,7 @@ export default function ClaimerFeedPage() {
     } finally {
       setLoading(false);
     }
-  }, [foodType, onlyAvailable, excludeUnknownAllergens, query]);
+  }, [foodType, onlyAvailable, excludeUnknownAllergens, excludeAllergen, query]);
 
   useEffect(() => {
     void loadFeed();
@@ -123,6 +127,15 @@ export default function ClaimerFeedPage() {
               <option value="non_vegetarian">Non-Vegetarian</option>
             </select>
           </div>
+
+          <input
+            type="text"
+            aria-label="Exclude allergen"
+            value={excludeAllergen}
+            onChange={(e) => setExcludeAllergen(e.target.value)}
+            placeholder="Exclude allergen (e.g. peanuts)"
+            className="w-full rounded-lg border border-[#D6D3D1] bg-[#FAFAF7] px-3 py-2 text-sm text-[#1C1917] focus:border-[#166534] focus:outline-none sm:w-56"
+          />
         </div>
 
         <div className="flex flex-wrap items-center gap-5 text-xs font-medium text-[#57534E]">

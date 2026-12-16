@@ -1,18 +1,22 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
   HandHeart,
+  History,
   LayoutDashboard,
+  LogIn,
   PlusCircle,
   QrCode,
   Search,
   TicketCheck,
+  User,
   UserCheck,
   BarChart3,
   RotateCcw,
+  WifiOff,
 } from "lucide-react";
 import { useDemoSession } from "@/components/DemoSessionProvider";
 
@@ -22,6 +26,18 @@ export function AppHeader() {
   const { account, accounts, switchAccount, resetDemoData, loading } =
     useDemoSession();
   const [switching, setSwitching] = useState(false);
+  const [offline, setOffline] = useState(false);
+
+  useEffect(() => {
+    const sync = () => setOffline(!navigator.onLine);
+    sync();
+    window.addEventListener("online", sync);
+    window.addEventListener("offline", sync);
+    return () => {
+      window.removeEventListener("online", sync);
+      window.removeEventListener("offline", sync);
+    };
+  }, []);
 
   const handleRoleChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     const id = e.target.value;
@@ -59,6 +75,8 @@ export function AppHeader() {
           { href: "/donor", label: "Donor Dashboard", icon: LayoutDashboard },
           { href: "/donor/create", label: "Donate Food", icon: PlusCircle },
           { href: "/donor/verify", label: "Verify Pickup", icon: QrCode },
+          { href: "/history", label: "History", icon: History },
+          { href: "/profile", label: "Profile", icon: User },
           { href: "/impact", label: "Impact", icon: BarChart3 },
         ]
       : account?.role === "claimer"
@@ -69,20 +87,30 @@ export function AppHeader() {
             label: "My Reservations",
             icon: TicketCheck,
           },
+          { href: "/history", label: "History", icon: History },
+          { href: "/profile", label: "Profile", icon: User },
           { href: "/impact", label: "Impact", icon: BarChart3 },
         ]
       : [
           { href: "/donor", label: "Donor View", icon: LayoutDashboard },
           { href: "/claimer", label: "Find Food", icon: Search },
           { href: "/impact", label: "Impact", icon: BarChart3 },
+          { href: "/login", label: "Sign In", icon: LogIn },
         ];
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#D6D3D1] bg-white/95 backdrop-blur">
-      {/* Demo Mode Disclosure Banner */}
+      {offline && (
+        <div className="flex items-center justify-center gap-2 border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs font-semibold text-[#B91C1C]">
+          <WifiOff className="h-3.5 w-3.5" />
+          You appear offline. Actions cannot be saved until connection is restored.
+        </div>
+      )}
+      {/* Session Mode Disclosure Banner */}
       <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-[#B45309]">
-        Demo Mode Active — Accounts are simulated for hackathon demonstration
-        (not identity-verified users).
+        {account && !account.is_demo
+          ? `Signed in via Supabase Auth as ${account.name} (${account.role}) — ${account.badge_label}`
+          : "Demo Mode Active — Demo accounts are simulated for hackathon demonstration (use Sign In for Supabase Auth)."}
       </div>
 
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">

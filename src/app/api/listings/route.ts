@@ -1,5 +1,6 @@
 import { ListingInputSchema } from "@/features/donation/schema";
 import { AppError, fail, ok } from "@/lib/errors";
+import { assertSameOrigin, checkRateLimit } from "@/lib/security";
 import {
   createListing,
   getDonorListings,
@@ -33,15 +34,26 @@ export async function GET(req: Request) {
     const only_available = searchParams.get("only_available") !== "false";
     const exclude_unknown_allergens =
       searchParams.get("exclude_unknown_allergens") === "true";
+    const exclude_allergen = searchParams.get("exclude_allergen") || undefined;
     const query = searchParams.get("q") || undefined;
+    const limit = Number(searchParams.get("limit") || 20);
+    const offset = Number(searchParams.get("cursor") || 0);
 
     const listings = getPublicFeed({
       food_type,
       only_available,
       exclude_unknown_allergens,
+      exclude_allergen,
       query,
+      limit: Number.isFinite(limit) ? limit : 20,
+      offset: Number.isFinite(offset) ? offset : 0,
     });
-    return ok({ listings });
+    return ok({
+      listings,
+      next_cursor: listings.length === Math.min(Math.max(limit || 20, 1), 50)
+        ? String((Number.isFinite(offset) ? offset : 0) + listings.length)
+        : null,
+    });
   } catch (err) {
     return fail(err);
   }
@@ -49,7 +61,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
+    assertSameOrigin(req);
     const donor = await requireDemoSession("donor");
+    checkRateLimit(`listings:create:${donor.id}`, 20);
     const body = await req.json();
     const parsed = ListingInputSchema.safeParse(body);
     if (!parsed.success) {

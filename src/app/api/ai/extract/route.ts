@@ -1,11 +1,14 @@
 import { ExtractRequestSchema } from "@/features/donation/schema";
 import { AppError, fail, ok } from "@/lib/errors";
+import { assertSameOrigin, checkRateLimit } from "@/lib/security";
 import { extractDonationWithAi } from "@/services/ai";
 import { requireDemoSession } from "@/services/session";
 
 export async function POST(req: Request) {
   try {
-    await requireDemoSession("donor");
+    assertSameOrigin(req);
+    const donor = await requireDemoSession("donor");
+    checkRateLimit(`ai:extract:${donor.id}`, 10);
     const body = await req.json();
     const parsed = ExtractRequestSchema.safeParse(body);
     if (!parsed.success) {
