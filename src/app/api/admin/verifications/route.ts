@@ -7,7 +7,8 @@ export async function GET() {
   try {
     const admin = await requireDemoSession("admin");
     checkRateLimit(`admin:verifications:${admin.id}`, 30);
-    return ok({ verifications: listAllVerifications() });
+    const verifications = await listAllVerifications(admin);
+    return ok({ verifications });
   } catch (err) {
     return fail(err);
   }

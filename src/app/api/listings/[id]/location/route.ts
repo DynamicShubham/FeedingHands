@@ -1,5 +1,6 @@
 import { LocationConfirmSchema } from "@/features/donation/schema";
 import { AppError, fail, ok } from "@/lib/errors";
+import { assertSameOrigin, checkRateLimit } from "@/lib/security";
 import { confirmListingLocation } from "@/services/listings";
 import { requireDemoSession } from "@/services/session";
 
@@ -8,7 +9,9 @@ export async function POST(
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    assertSameOrigin(req);
     const donor = await requireDemoSession("donor");
+    checkRateLimit(`listings:location:${donor.id}`, 20);
     const { id } = await context.params;
     const body = await req.json();
     const parsed = LocationConfirmSchema.safeParse(body);
@@ -20,7 +23,7 @@ export async function POST(
       );
     }
 
-    const listing = confirmListingLocation(donor, id, parsed.data);
+    const listing = await confirmListingLocation(donor, id, parsed.data);
     return ok({ listing });
   } catch (err) {
     return fail(err);

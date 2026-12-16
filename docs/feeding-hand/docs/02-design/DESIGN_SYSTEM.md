@@ -1,59 +1,47 @@
-# Design System (Proposed)
+# Design System
 
-No design system is implemented. This proposal aims for trust, accessibility, simplicity and sustainability. Built on Tailwind and shadcn/ui.
+Status: **Implemented Across Whole App** (`src/app/globals.css`, `src/components/ui/Clay.tsx`, `src/components/*`, and all `src/app/**` pages).
 
-## Brand
-Name: **Feeding Hand**. Voice: plain, warm, factual. Never promise food safety.
+## Brand & Aesthetic
+Name: **Feeding Hand**. Aesthetic: **Claymorphism** with a bold framed hero canvas inspired by the reference screenshot, paired with warm food-rescue badges. Voice: plain, warm, factual. Never promise food safety.
 
-## Colour
-| Token | Light | Use |
+## Colour Tokens (`src/app/globals.css`)
+| Token | Value | Use |
 |---|---|---|
-| `primary` | `#166534` | Main actions, brand |
-| `primary-foreground` | `#FFFFFF` | Text on primary |
-| `accent` | `#B45309` | Urgency, expiring soon |
-| `background` | `#FAFAF7` | Page |
-| `surface` | `#FFFFFF` | Cards |
-| `foreground` | `#1C1917` | Body text |
-| `muted` | `#57534E` | Secondary text |
-| `border` | `#D6D3D1` | Dividers |
-| `danger` | `#B91C1C` | Errors, destructive |
-| `info` | `#1D4ED8` | Information, AI-suggested marker |
-
-Verify contrast (4.5:1 text, 3:1 controls) once built. Dark mode: TBD.
+| `--fh-frame` | `#3B1AF5` | Outer hero frame backdrop |
+| `--fh-hero-canvas` | `#22D3F8` → `#1BC3EB` | Floating rounded hero surface |
+| `--fh-primary` | `#3B1AF5` (`#2D12C7` hover) | Primary clay CTA & interactive accent |
+| `--fh-primary-fg` | `#FFFFFF` | Text on primary CTA |
+| `--fh-bg` | `#F4F6FF` | Page background |
+| `--fh-surface` | `#FFFFFF` | Claymorphic cards |
+| `--fh-fg` | `#141B29` | Primary headings & body ink (high contrast on `#22D3F8` and `#FFFFFF`) |
+| `--fh-muted` | `#475569` | Secondary text |
+| `--fh-border` | `#DBE3F4` | Subtle dividers |
+| `--fh-eco` | `#166534` (`#DCFCE7` soft) | Sustainability / active / vegetarian status |
+| `--fh-accent` | `#B45309` | Urgency, expiring soon |
+| `--fh-danger` | `#B91C1C` | Errors, destructive |
+| `--fh-info` | `#1D4ED8` | Information, AI-suggested marker |
 
 ## Typography
-Inter with `system-ui, sans-serif` fallback. Sizes: 12, 14, 16 (body), 20, 24, 32 px. Weights 400, 500, 700. Inputs at least 16 px to avoid mobile zoom.
+Display & UI font stack: `"Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif`.
+- Hero display headline: `36px` mobile (`360px`) → `54px` desktop, `800` weight, `1.06` line-height, `-0.025em` tracking.
+- Body & inputs: `16px` minimum to prevent mobile zoom.
 
-## Spacing, shape, depth
-4 px scale: 4, 8, 12, 16, 24, 32, 48. Radius: inputs and buttons 8, cards 12, badges full. Shadows: `sm` cards, `md` menus and dialogs only.
+## Spacing, Shape & Clay Shadows
+- **Radii**: `--fh-radius-shell: 28px` (hero canvas), `--fh-radius-card: 22px` (clay cards), `--fh-radius-btn: 12px` (clay buttons), `9999px` (pills & checkmark badges).
+- **Clay Shadows**:
+  - `--fh-shadow-clay-hero`: `0 24px 48px -16px rgba(15, 10, 80, 0.38), inset 0 3px 8px rgba(255, 255, 255, 0.45), inset 0 -8px 16px rgba(14, 116, 144, 0.18)`
+  - `--fh-shadow-clay-card`: `0 18px 36px -14px rgba(31, 41, 90, 0.16), inset 0 2px 4px rgba(255, 255, 255, 0.92), inset 0 -5px 10px rgba(59, 26, 245, 0.06)`
+  - `--fh-shadow-clay-btn`: `0 10px 22px -6px rgba(59, 26, 245, 0.45), inset 0 2px 3px rgba(255, 255, 255, 0.28), inset 0 -3px 6px rgba(15, 10, 70, 0.25)`
 
-## Components
-| Component | Rules |
-|---|---|
-| Button | Primary, secondary, ghost, danger; min 44 px high; spinner and disabled while pending |
-| Card | Listing card: name, portions left, deadline, expiry, diet, allergen status, distance |
-| Form | Visible label, help text, inline error linked with `aria-describedby` |
-| Navigation | Bottom tabs on mobile, sidebar from `lg` |
-| Badge | Text plus icon; never colour alone |
-| AI field | `info` outline and "AI suggested" until edited or confirmed |
+## Reusable Clay Components (`src/components/ui/Clay.tsx`)
+- `ClayBanner`: Indigo-framed (`#3B1AF5`) cyan hero/subpage header (`#22D3F8`) with clay elevation.
+- `ClayCard`: Elevated sculpted white card container.
+- `ClayButton`: `primary` (`#3B1AF5`) and `secondary` (`#FFFFFF` + clay pill shadow) variants, `min-h-[46px]`.
+- `CheckBullet`: White sculpted checkmark circle + feature copy.
+- `HeroIllustration` (`src/components/HeroIllustration.tsx`): Original food-rescue counter + meal packs + QR pass SVG (zero scooter/delivery/price art).
 
-## Status indicators
-| Status | Label | Tone |
-|---|---|---|
-| `draft` | Draft | muted |
-| `pending_confirmation` | Pending confirmation | accent |
-| `active` | Active | primary |
-| `full` | Fully reserved | muted |
-| `reserved` | Reserved | info |
-| `pickup_pending` | Awaiting confirmation | accent |
-| `collected` | Collected | primary |
-| `expired` | Expired | muted |
-| `cancelled` | Cancelled | danger |
-
-"Needs clarification" is a form UI state, not a stored status.
-
-## Icons, breakpoints, accessibility, naming
-- Icons: `lucide-react`, 20/24 px, labelled when alone.
-- Breakpoints: Tailwind `sm 640`, `md 768`, `lg 1024`, `xl 1280`; design first at 360.
-- WCAG 2.2 AA target: keyboard operable, visible focus, reduced motion respected.
-- Names: `PascalCase` by domain (`ListingCard`, `ClaimStatusBadge`, `PickupQr`); primitives in `components/ui`.
+## Accessibility & Responsiveness
+- Designed from `360px` single-column mobile up to `lg` (`1024px+`) two-column hero.
+- Visible `3px solid #141B29` keyboard `:focus-visible` outlines.
+- `@media (prefers-reduced-motion: reduce)` disables hover transforms and transitions.

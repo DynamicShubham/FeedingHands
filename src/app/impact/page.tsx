@@ -2,13 +2,8 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import {
-  CheckCircle2,
-  Clock,
-  Leaf,
-  PackageCheck,
-  Utensils,
-} from "lucide-react";
+import { CheckCircle2, Clock, PackageCheck, Utensils } from "lucide-react";
+import { ClayBanner, ClayCard } from "@/components/ui/Clay";
 import type { PlatformImpactStats } from "@/services/analytics";
 
 export default function ImpactDashboardPage() {
@@ -26,45 +21,37 @@ export default function ImpactDashboardPage() {
 
   return (
     <div className="space-y-8 pb-12">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#166534]">
-            <Leaf className="h-3.5 w-3.5" />
-            Live Application State
-          </span>
-          <h1 className="mt-2 text-2xl font-bold text-[#1C1917] sm:text-3xl">
-            Feeding Hand Impact Dashboard
-          </h1>
-          <p className="mt-1 text-sm text-[#57534E]">
-            All counts below are computed live from stored listings and claims
-            in the current prototype state.
-          </p>
-        </div>
+      <ClayBanner
+        eyebrow="Live Application State"
+        title="Feeding Hand Impact Dashboard"
+        subtitle="Every count below is computed live from stored listings and claims in the current prototype state."
+        actions={
+          <>
+            <Link
+              href="/donor/create"
+              className="fh-clay-btn-primary inline-flex min-h-[44px] items-center px-4 py-2 text-sm font-bold"
+            >
+              Donate Surplus Food
+            </Link>
+            <Link
+              href="/claimer"
+              className="fh-clay-btn-secondary inline-flex min-h-[44px] items-center px-4 py-2 text-sm font-bold"
+            >
+              Browse Food
+            </Link>
+          </>
+        }
+      />
 
-        <div className="flex gap-2">
-          <Link
-            href="/donor/create"
-            className="inline-flex min-h-[44px] items-center rounded-lg bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]"
-          >
-            Donate Surplus Food
-          </Link>
-          <Link
-            href="/claimer"
-            className="inline-flex min-h-[44px] items-center rounded-lg border border-[#D6D3D1] bg-white px-4 py-2 text-sm font-semibold text-[#1C1917] hover:bg-stone-50"
-          >
-            Browse Food
-          </Link>
-        </div>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
         {[
           {
             label: "Portions Donated",
             value: stats?.portions_donated ?? 0,
             hint: "Published meal portions offered by donors",
             icon: Utensils,
-            color: "text-[#1C1917]",
+            color: "text-[#141B29]",
+            chip: "bg-[#E0E7FF] text-[#3B1AF5]",
           },
           {
             label: "Portions Reserved",
@@ -72,6 +59,7 @@ export default function ImpactDashboardPage() {
             hint: "Open reservations awaiting QR pickup/confirmation",
             icon: Clock,
             color: "text-[#B45309]",
+            chip: "bg-amber-100 text-[#B45309]",
           },
           {
             label: "Portions Collected",
@@ -79,47 +67,50 @@ export default function ImpactDashboardPage() {
             hint: "Completed rescues with dual confirmation",
             icon: CheckCircle2,
             color: "text-[#166534]",
+            chip: "bg-emerald-100 text-[#166534]",
           },
           {
             label: "Active Donations",
             value: stats?.active_donations ?? 0,
             hint: "Unexpired listings currently open for claiming",
             icon: PackageCheck,
-            color: "text-[#166534]",
+            color: "text-[#3B1AF5]",
+            chip: "bg-[#22D3F8]/30 text-[#141B29]",
           },
         ].map((card) => {
           const Icon = card.icon;
           return (
-            <div
-              key={card.label}
-              className="rounded-xl border border-[#D6D3D1] bg-white p-6 shadow-sm"
-            >
+            <ClayCard key={card.label}>
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wide text-[#57534E]">
+                <span className="text-xs font-extrabold uppercase tracking-wide text-[#475569]">
                   {card.label}
                 </span>
-                <Icon className="h-5 w-5 text-[#166534]" />
+                <span
+                  className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.chip}`}
+                >
+                  <Icon className="h-4 w-4" />
+                </span>
               </div>
-              <p className={`mt-3 text-4xl font-bold ${card.color}`}>
+              <p className={`mt-3 text-4xl font-extrabold ${card.color}`}>
                 {loading ? "—" : card.value}
               </p>
-              <p className="mt-2 text-xs text-[#57534E]">{card.hint}</p>
-            </div>
+              <p className="mt-2 text-xs text-[#475569]">{card.hint}</p>
+            </ClayCard>
           );
         })}
       </div>
 
-      <div className="rounded-xl border border-[#D6D3D1] bg-white p-6 shadow-sm">
-        <h2 className="text-base font-bold text-[#1C1917]">
+      <ClayCard>
+        <h2 className="text-base font-extrabold text-[#141B29]">
           Completed Handovers
         </h2>
-        <p className="mt-1 text-sm text-[#57534E]">
+        <p className="mt-1 text-sm text-[#475569]">
           Total verified & dual-confirmed food collections:{" "}
           <strong className="text-[#166534]">
             {loading ? "—" : stats?.completed_collections ?? 0}
           </strong>
         </p>
-      </div>
+      </ClayCard>
     </div>
   );
 }

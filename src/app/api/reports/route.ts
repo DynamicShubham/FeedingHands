@@ -19,7 +19,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const report = createReport(user, parsed.data);
+    const report = await createReport(user, parsed.data);
     return ok({ report }, 201);
   } catch (err) {
     return fail(err);

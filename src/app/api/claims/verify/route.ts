@@ -19,7 +19,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const result = verifyPickupCode(donor, parsed.data.code);
+    const result = await verifyPickupCode(donor, parsed.data.code);
     return ok(result);
   } catch (err) {
     return fail(err);

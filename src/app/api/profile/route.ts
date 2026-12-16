@@ -7,7 +7,8 @@ import { requireDemoSession } from "@/services/session";
 export async function GET() {
   try {
     const user = await requireDemoSession();
-    const verifications = listMyVerifications(user.id);
+    checkRateLimit(`profile:get:${user.id}`, 30);
+    const verifications = await listMyVerifications(user);
     return ok({ profile: user, verifications });
   } catch (err) {
     return fail(err);
@@ -29,7 +30,7 @@ export async function PATCH(req: Request) {
       );
     }
 
-    const updated = updateOwnProfile(user, parsed.data);
+    const updated = await updateOwnProfile(user, parsed.data);
     return ok({ profile: updated });
   } catch (err) {
     return fail(err);

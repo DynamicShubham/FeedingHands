@@ -23,7 +23,7 @@ export async function PATCH(
       );
     }
 
-    const report = resolveReport(admin, id, parsed.data);
+    const report = await resolveReport(admin, id, parsed.data);
     return ok({ report });
   } catch (err) {
     return fail(err);

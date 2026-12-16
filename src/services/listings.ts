@@ -1,11 +1,64 @@
 import crypto from "node:crypto";
 import type { ListingInput } from "@/features/donation/schema";
+import { getIntegrationConfigStatus } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { expireDueRecords, getStore, mutateStore } from "@/lib/store";
+import { mapSupabaseError } from "@/lib/supabase/errors";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { deriveAreaLabel } from "@/services/location";
 import type { DemoAccount, FoodType, Listing } from "@/types/domain";
 
-export function createListing(donor: DemoAccount, input: ListingInput): Listing {
+function mapSupabaseListingRow(
+  row: Record<string, unknown>,
+  donorMeta?: { name?: string; organisation?: string; verification?: string }
+): Listing {
+  return {
+    id: String(row.id),
+    donor_id: String(row.donor_id),
+    donor_name: String(row.donor_name ?? donorMeta?.name ?? "Donor"),
+    donor_organisation: String(
+      row.donor_organisation ?? donorMeta?.organisation ?? ""
+    ),
+    donor_verification_status: (row.donor_verification_status ??
+      donorMeta?.verification ??
+      "contact_verified") as Listing["donor_verification_status"],
+    food_name: String(row.food_name),
+    unit: String(row.unit),
+    total_quantity: Number(row.total_quantity),
+    available_quantity: Number(row.available_quantity),
+    food_type: (row.food_type ?? "unknown") as FoodType,
+    allergens: Array.isArray(row.allergens)
+      ? row.allergens.map(String)
+      : [],
+    allergen_status: (row.allergen_status ??
+      "unknown") as Listing["allergen_status"],
+    pickup_address: row.pickup_address
+      ? String(row.pickup_address)
+      : `Area: ${String(row.area_label || "Confirmed pickup point")}`,
+    area_label: String(row.area_label ?? ""),
+    latitude: row.latitude != null ? Number(row.latitude) : null,
+    longitude: row.longitude != null ? Number(row.longitude) : null,
+    location_verification_mode: (row.location_verification_mode ??
+      null) as Listing["location_verification_mode"],
+    location_confirmed_at: row.location_confirmed_at
+      ? String(row.location_confirmed_at)
+      : null,
+    collection_deadline: String(row.collection_deadline),
+    food_expiry: row.food_expiry ? String(row.food_expiry) : null,
+    notes: row.notes ? String(row.notes) : null,
+    donor_confirmed_at: row.donor_confirmed_at
+      ? String(row.donor_confirmed_at)
+      : null,
+    status: String(row.status) as Listing["status"],
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at ?? row.created_at),
+  };
+}
+
+export async function createListing(
+  donor: DemoAccount,
+  input: ListingInput
+): Promise<Listing> {
   const deadlineMs = Date.parse(input.collection_deadline);
   const nowMs = Date.now();
   if (deadlineMs <= nowMs) {
@@ -21,6 +74,43 @@ export function createListing(donor: DemoAccount, input: ListingInput): Listing 
       422,
       "Food expiry must be in the future."
     );
+  }
+
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("listings")
+      .insert({
+        donor_id: donor.id,
+        food_name: input.food_name,
+        unit: input.unit,
+        total_quantity: input.total_quantity,
+        available_quantity: input.total_quantity,
+        food_type: input.food_type,
+        allergens: input.allergens,
+        allergen_status: input.allergen_status,
+        pickup_address: input.pickup_address,
+        area_label: deriveAreaLabel(input.pickup_address),
+        collection_deadline: new Date(input.collection_deadline).toISOString(),
+        food_expiry: input.food_expiry
+          ? new Date(input.food_expiry).toISOString()
+          : null,
+        notes: input.notes ?? null,
+        donor_confirmed_at: now,
+        status: "pending_confirmation",
+      })
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      mapSupabaseError(error, "Could not save donation draft.");
+    }
+    return mapSupabaseListingRow(data, {
+      name: donor.name,
+      organisation: donor.organisation_name,
+      verification: donor.verification_status,
+    });
   }
 
   return mutateStore((state) => {
@@ -70,7 +160,7 @@ export function createListing(donor: DemoAccount, input: ListingInput): Listing 
   });
 }
 
-export function confirmListingLocation(
+export async function confirmListingLocation(
   donor: DemoAccount,
   listingId: string,
   payload: {
@@ -80,7 +170,37 @@ export function confirmListingLocation(
     longitude?: number | null;
     mode: "geocoded" | "manual_text_confirmed";
   }
-): Listing {
+): Promise<Listing> {
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const now = new Date().toISOString();
+    const { data, error } = await supabase
+      .from("listings")
+      .update({
+        pickup_address: payload.pickup_address,
+        area_label:
+          payload.area_label?.trim() || deriveAreaLabel(payload.pickup_address),
+        latitude: payload.latitude ?? null,
+        longitude: payload.longitude ?? null,
+        location_verification_mode: payload.mode,
+        location_confirmed_at: now,
+        updated_at: now,
+      })
+      .eq("id", listingId)
+      .eq("donor_id", donor.id)
+      .select("*")
+      .single();
+
+    if (error || !data) {
+      mapSupabaseError(error, "Could not confirm pickup location.");
+    }
+    return mapSupabaseListingRow(data, {
+      name: donor.name,
+      organisation: donor.organisation_name,
+      verification: donor.verification_status,
+    });
+  }
+
   return mutateStore((state) => {
     expireDueRecords(state);
     const listing = state.listings.find((l) => l.id === listingId);
@@ -125,7 +245,25 @@ export function confirmListingLocation(
   });
 }
 
-export function publishListing(donor: DemoAccount, listingId: string): Listing {
+export async function publishListing(
+  donor: DemoAccount,
+  listingId: string
+): Promise<Listing> {
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("publish_listing", {
+      p_listing: listingId,
+    });
+    if (error || !data) {
+      mapSupabaseError(error, "Could not publish listing.");
+    }
+    return mapSupabaseListingRow(data, {
+      name: donor.name,
+      organisation: donor.organisation_name,
+      verification: donor.verification_status,
+    });
+  }
+
   return mutateStore((state) => {
     expireDueRecords(state);
     const listing = state.listings.find((l) => l.id === listingId);
@@ -197,7 +335,25 @@ export function publishListing(donor: DemoAccount, listingId: string): Listing {
   });
 }
 
-export function cancelListing(donor: DemoAccount, listingId: string): Listing {
+export async function cancelListing(
+  donor: DemoAccount,
+  listingId: string
+): Promise<Listing> {
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("cancel_listing", {
+      p_listing: listingId,
+    });
+    if (error || !data) {
+      mapSupabaseError(error, "Could not cancel listing.");
+    }
+    return mapSupabaseListingRow(data, {
+      name: donor.name,
+      organisation: donor.organisation_name,
+      verification: donor.verification_status,
+    });
+  }
+
   return mutateStore((state) => {
     expireDueRecords(state);
     const listing = state.listings.find((l) => l.id === listingId);
@@ -247,7 +403,7 @@ export function cancelListing(donor: DemoAccount, listingId: string): Listing {
   });
 }
 
-export function updateListing(
+export async function updateListing(
   donor: DemoAccount,
   listingId: string,
   patch: {
@@ -262,7 +418,82 @@ export function updateListing(
     food_expiry?: string | null;
     notes?: string | null;
   }
-): Listing {
+): Promise<Listing> {
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data: existing, error: fetchErr } = await supabase
+      .from("listings")
+      .select("*")
+      .eq("id", listingId)
+      .eq("donor_id", donor.id)
+      .single();
+    if (fetchErr || !existing) {
+      mapSupabaseError(fetchErr, "Listing not found.");
+    }
+    const cur = mapSupabaseListingRow(existing);
+    const claimed = cur.total_quantity - cur.available_quantity;
+    if (patch.total_quantity !== undefined && patch.total_quantity < claimed) {
+      throw new AppError(
+        "INVALID_STATE",
+        409,
+        `Cannot reduce total quantity below already-claimed portions (${claimed}).`
+      );
+    }
+
+    const addressChanged =
+      patch.pickup_address && patch.pickup_address !== cur.pickup_address;
+    const updateBody: Record<string, unknown> = {
+      updated_at: new Date().toISOString(),
+    };
+    if (patch.food_name !== undefined) updateBody.food_name = patch.food_name;
+    if (patch.unit !== undefined) updateBody.unit = patch.unit;
+    if (patch.food_type !== undefined) updateBody.food_type = patch.food_type;
+    if (patch.allergen_status !== undefined)
+      updateBody.allergen_status = patch.allergen_status;
+    if (patch.allergens !== undefined) updateBody.allergens = patch.allergens;
+    if (patch.collection_deadline !== undefined)
+      updateBody.collection_deadline = new Date(
+        patch.collection_deadline
+      ).toISOString();
+    if (patch.food_expiry !== undefined)
+      updateBody.food_expiry = patch.food_expiry
+        ? new Date(patch.food_expiry).toISOString()
+        : null;
+    if (patch.notes !== undefined) updateBody.notes = patch.notes;
+    if (patch.total_quantity !== undefined) {
+      updateBody.total_quantity = patch.total_quantity;
+      updateBody.available_quantity = patch.total_quantity - claimed;
+      if (cur.status === "active" && patch.total_quantity - claimed === 0) {
+        updateBody.status = "full";
+      }
+    }
+    if (addressChanged && patch.pickup_address) {
+      updateBody.pickup_address = patch.pickup_address;
+      updateBody.area_label = deriveAreaLabel(patch.pickup_address);
+      updateBody.latitude = null;
+      updateBody.longitude = null;
+      updateBody.location_confirmed_at = null;
+      updateBody.location_verification_mode = null;
+      updateBody.status = "pending_confirmation";
+    }
+
+    const { data: updated, error: updErr } = await supabase
+      .from("listings")
+      .update(updateBody)
+      .eq("id", listingId)
+      .eq("donor_id", donor.id)
+      .select("*")
+      .single();
+    if (updErr || !updated) {
+      mapSupabaseError(updErr, "Could not update listing.");
+    }
+    return mapSupabaseListingRow(updated, {
+      name: donor.name,
+      organisation: donor.organisation_name,
+      verification: donor.verification_status,
+    });
+  }
+
   return mutateStore((state) => {
     expireDueRecords(state);
     const listing = state.listings.find((l) => l.id === listingId);
@@ -270,7 +501,11 @@ export function updateListing(
       throw new AppError("NOT_FOUND", 404, "Donation listing not found.");
     }
     if (listing.donor_id !== donor.id) {
-      throw new AppError("FORBIDDEN", 403, "You can only edit your own listings.");
+      throw new AppError(
+        "FORBIDDEN",
+        403,
+        "You can only edit your own listings."
+      );
     }
     if (!["draft", "pending_confirmation", "active"].includes(listing.status)) {
       throw new AppError(
@@ -370,15 +605,44 @@ export function updateListing(
   });
 }
 
-export function getPublicFeed(filters?: {
-  food_type?: FoodType | "all";
-  only_available?: boolean;
-  exclude_unknown_allergens?: boolean;
-  exclude_allergen?: string;
-  query?: string;
-  limit?: number;
-  offset?: number;
-}): Listing[] {
+export async function getPublicFeed(
+  filters?: {
+    food_type?: FoodType | "all";
+    only_available?: boolean;
+    exclude_unknown_allergens?: boolean;
+    exclude_allergen?: string;
+    query?: string;
+    limit?: number;
+    offset?: number;
+  },
+  session?: DemoAccount | null
+): Promise<Listing[]> {
+  if (
+    session &&
+    !session.is_demo &&
+    getIntegrationConfigStatus().supabase_configured
+  ) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("get_public_listings", {
+      p_food_type:
+        filters?.food_type && filters.food_type !== "all"
+          ? filters.food_type
+          : null,
+      p_exclude_allergen: filters?.exclude_allergen ?? null,
+      p_exclude_unknown_allergens: filters?.exclude_unknown_allergens ?? false,
+      p_query: filters?.query ?? null,
+      p_only_available: filters?.only_available ?? true,
+      p_limit: filters?.limit ?? 20,
+      p_offset: filters?.offset ?? 0,
+    });
+    if (error) {
+      mapSupabaseError(error, "Could not load public food listings.");
+    }
+    return ((data as Array<Record<string, unknown>>) || []).map((r) =>
+      mapSupabaseListingRow(r)
+    );
+  }
+
   const store = getStore();
   mutateStore((s) => expireDueRecords(s));
 
@@ -406,7 +670,6 @@ export function getPublicFeed(filters?: {
         return false;
       }
       if (excl) {
-        // Excluding an allergen must also exclude unknown allergen listings (API_SPECIFICATION.md)
         if (l.allergen_status === "unknown") return false;
         if (l.allergens.some((a) => a.toLowerCase().includes(excl))) return false;
       }
@@ -420,22 +683,103 @@ export function getPublicFeed(filters?: {
       (a, b) =>
         Date.parse(a.collection_deadline) - Date.parse(b.collection_deadline)
     )
-    .slice(offset, offset + limit);
+    .slice(offset, offset + limit)
+    .map((l) => ({
+      ...l,
+      // D-010 privacy: expose area_label publicly before reservation
+      pickup_address:
+        l.area_label || "Exact address shown after reservation",
+    }));
 }
 
-export function getListingById(listingId: string): Listing {
+export async function getListingById(
+  listingId: string,
+  session?: DemoAccount | null
+): Promise<Listing> {
+  if (
+    session &&
+    !session.is_demo &&
+    getIntegrationConfigStatus().supabase_configured
+  ) {
+    const supabase = await createSupabaseServerClient();
+    // Try RLS-protected direct select first (succeeds for owner or claim holder)
+    const { data: full } = await supabase
+      .from("listings")
+      .select("*")
+      .eq("id", listingId)
+      .single();
+    if (full) {
+      return mapSupabaseListingRow(full);
+    }
+    // Otherwise check public listings RPC (hides exact address until reserved)
+    const { data: pub } = await supabase.rpc("get_public_listings", {
+      p_only_available: false,
+      p_limit: 50,
+      p_offset: 0,
+    });
+    const match = ((pub as Array<Record<string, unknown>>) || []).find(
+      (r) => String(r.id) === listingId
+    );
+    if (!match) {
+      throw new AppError("NOT_FOUND", 404, "Donation listing not found.");
+    }
+    return mapSupabaseListingRow(match);
+  }
+
   mutateStore((s) => expireDueRecords(s));
   const store = getStore();
   const listing = store.listings.find((l) => l.id === listingId);
   if (!listing) {
     throw new AppError("NOT_FOUND", 404, "Donation listing not found.");
   }
-  return listing;
+
+  const isOwner = session && listing.donor_id === session.id;
+  const isClaimHolder =
+    session &&
+    store.claims.some(
+      (c) =>
+        c.listing_id === listing.id &&
+        c.claimer_id === session.id &&
+        (c.status === "reserved" ||
+          c.status === "pickup_pending" ||
+          c.status === "collected")
+    );
+
+  if (isOwner || isClaimHolder || !session) {
+    return listing;
+  }
+
+  return {
+    ...listing,
+    pickup_address:
+      listing.area_label
+        ? `${listing.area_label} (exact address revealed after reserving)`
+        : "Exact address revealed after reservation",
+  };
 }
 
-export function getDonorListings(donorId: string): Listing[] {
+export async function getDonorListings(donor: DemoAccount): Promise<Listing[]> {
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase
+      .from("listings")
+      .select("*")
+      .eq("donor_id", donor.id)
+      .order("created_at", { ascending: false });
+    if (error) {
+      mapSupabaseError(error, "Could not load your listings.");
+    }
+    return (data || []).map((r) =>
+      mapSupabaseListingRow(r, {
+        name: donor.name,
+        organisation: donor.organisation_name,
+        verification: donor.verification_status,
+      })
+    );
+  }
+
   mutateStore((s) => expireDueRecords(s));
   return getStore()
-    .listings.filter((l) => l.donor_id === donorId)
+    .listings.filter((l) => l.donor_id === donor.id)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }

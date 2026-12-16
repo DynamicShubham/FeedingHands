@@ -1,4 +1,5 @@
 import { fail, ok } from "@/lib/errors";
+import { checkRateLimit } from "@/lib/security";
 import {
   getDonorDashboardStats,
   getPlatformImpactStats,
@@ -8,9 +9,12 @@ import { getDemoSession } from "@/services/session";
 export async function GET() {
   try {
     const session = await getDemoSession();
-    const platform = getPlatformImpactStats();
+    checkRateLimit(`dashboard:${session?.id || "anon"}`, 30);
+    const platform = await getPlatformImpactStats(session);
     const donor =
-      session?.role === "donor" ? getDonorDashboardStats(session) : null;
+      session?.role === "donor"
+        ? await getDonorDashboardStats(session)
+        : null;
 
     return ok({
       platform,

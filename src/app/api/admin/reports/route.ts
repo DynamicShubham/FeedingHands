@@ -7,7 +7,8 @@ export async function GET() {
   try {
     const admin = await requireDemoSession("admin");
     checkRateLimit(`admin:reports:${admin.id}`, 30);
-    return ok({ reports: listReports(admin) });
+    const reports = await listReports(admin);
+    return ok({ reports });
   } catch (err) {
     return fail(err);
   }

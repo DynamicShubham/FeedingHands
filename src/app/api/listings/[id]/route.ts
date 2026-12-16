@@ -2,15 +2,17 @@ import { ListingPatchSchema } from "@/features/donation/schema";
 import { AppError, fail, ok } from "@/lib/errors";
 import { assertSameOrigin, checkRateLimit } from "@/lib/security";
 import { getListingById, updateListing } from "@/services/listings";
-import { requireDemoSession } from "@/services/session";
+import { getDemoSession, requireDemoSession } from "@/services/session";
 
 export async function GET(
   _req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
   try {
+    const session = await getDemoSession();
+    checkRateLimit(`listings:detail:${session?.id || "anon"}`, 60);
     const { id } = await context.params;
-    const listing = getListingById(id);
+    const listing = await getListingById(id, session);
     return ok({ listing });
   } catch (err) {
     return fail(err);
@@ -36,7 +38,7 @@ export async function PATCH(
       );
     }
 
-    const listing = updateListing(donor, id, parsed.data);
+    const listing = await updateListing(donor, id, parsed.data);
     return ok({ listing });
   } catch (err) {
     return fail(err);

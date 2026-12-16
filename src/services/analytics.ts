@@ -1,4 +1,6 @@
+import { getIntegrationConfigStatus } from "@/lib/env";
 import { expireDueRecords, getStore, mutateStore } from "@/lib/store";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { AuditEvent, DemoAccount } from "@/types/domain";
 
 export interface PlatformImpactStats {
@@ -17,12 +19,33 @@ export interface DonorDashboardStats {
   recent_activity: AuditEvent[];
 }
 
-export function getPlatformImpactStats(): PlatformImpactStats {
+export async function getPlatformImpactStats(
+  session?: DemoAccount | null
+): Promise<PlatformImpactStats> {
+  if (
+    session &&
+    !session.is_demo &&
+    getIntegrationConfigStatus().supabase_configured
+  ) {
+    try {
+      const supabase = await createSupabaseServerClient();
+      const { data, error } = await supabase.rpc("get_platform_impact");
+      if (!error && data) {
+        return data as PlatformImpactStats;
+      }
+    } catch {
+      // fall through to demo store metrics
+    }
+  }
+
   mutateStore((s) => expireDueRecords(s));
   const store = getStore();
 
   const publishedListings = store.listings.filter(
-    (l) => l.status !== "draft" && l.status !== "pending_confirmation" && l.status !== "cancelled"
+    (l) =>
+      l.status !== "draft" &&
+      l.status !== "pending_confirmation" &&
+      l.status !== "cancelled"
   );
 
   const portions_donated = publishedListings.reduce(
@@ -50,7 +73,45 @@ export function getPlatformImpactStats(): PlatformImpactStats {
   };
 }
 
-export function getDonorDashboardStats(donor: DemoAccount): DonorDashboardStats {
+export async function getDonorDashboardStats(
+  donor: DemoAccount
+): Promise<DonorDashboardStats> {
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data: myListings } = await supabase
+      .from("listings")
+      .select("id, total_quantity, status")
+      .eq("donor_id", donor.id);
+
+    const listings = myListings || [];
+    const listingIds = listings.map((l) => l.id);
+    const { data: myClaims } = listingIds.length
+      ? await supabase
+          .from("claims")
+          .select("quantity, status")
+          .in("listing_id", listingIds)
+      : { data: [] };
+
+    const claims = myClaims || [];
+    return {
+      portions_donated: listings
+        .filter((l) =>
+          ["active", "full", "expired"].includes(String(l.status))
+        )
+        .reduce((s, l) => s + Number(l.total_quantity), 0),
+      active_listings: listings.filter((l) =>
+        ["active", "full"].includes(String(l.status))
+      ).length,
+      incoming_reservations: claims.filter((c) =>
+        ["reserved", "pickup_pending"].includes(String(c.status))
+      ).length,
+      portions_collected: claims
+        .filter((c) => c.status === "collected")
+        .reduce((s, c) => s + Number(c.quantity), 0),
+      recent_activity: [],
+    };
+  }
+
   mutateStore((s) => expireDueRecords(s));
   const store = getStore();
 
@@ -58,7 +119,12 @@ export function getDonorDashboardStats(donor: DemoAccount): DonorDashboardStats 
   const myListingIds = new Set(myListings.map((l) => l.id));
 
   const portions_donated = myListings
-    .filter((l) => l.status !== "draft" && l.status !== "pending_confirmation" && l.status !== "cancelled")
+    .filter(
+      (l) =>
+        l.status !== "draft" &&
+        l.status !== "pending_confirmation" &&
+        l.status !== "cancelled"
+    )
     .reduce((sum, l) => sum + l.total_quantity, 0);
 
   const active_listings = myListings.filter(

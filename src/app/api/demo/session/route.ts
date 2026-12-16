@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import { z } from "zod";
 import { getIntegrationConfigStatus } from "@/lib/env";
 import { AppError, fail, ok } from "@/lib/errors";
+import { assertSameOrigin, checkRateLimit } from "@/lib/security";
 import { findDemoAccount, resetDemoStore } from "@/lib/store";
 import {
   DEMO_SESSION_COOKIE,
@@ -35,6 +36,8 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
+    assertSameOrigin(req);
+    checkRateLimit("demo:session:post", 30);
     const body = (await req.json()) as Record<string, unknown>;
     if (body?.action === "reset_demo_data") {
       resetDemoStore();

@@ -7,7 +7,8 @@ import { requireDemoSession } from "@/services/session";
 export async function GET() {
   try {
     const user = await requireDemoSession();
-    return ok({ verifications: listMyVerifications(user.id) });
+    const verifications = await listMyVerifications(user);
+    return ok({ verifications });
   } catch (err) {
     return fail(err);
   }
@@ -28,7 +29,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const verification = submitVerification(user, parsed.data);
+    const verification = await submitVerification(user, parsed.data);
     return ok({ verification }, 201);
   } catch (err) {
     return fail(err);

@@ -18,6 +18,7 @@ import { cancelClaim, reservePortions } from "@/services/claims";
 import {
   confirmListingLocation,
   createListing,
+  getListingById,
   getPublicFeed,
   publishListing,
   updateListing,
@@ -79,7 +80,6 @@ describe("Feeding Hand end-to-end journey & security rules", () => {
     });
     expect(badDeadline.success).toBe(false);
 
-    // TC-007: reject negative quantity or unexpected fields from AI output
     const badAi = AiExtractionResultSchema.safeParse({
       food_name: "Thali",
       quantity: -5,
@@ -96,7 +96,7 @@ describe("Feeding Hand end-to-end journey & security rules", () => {
     expect(badAi.success).toBe(false);
   });
 
-  it("blocks publishing until location is confirmed, then completes full donor -> claimer -> QR -> dual confirmation journey", () => {
+  it("blocks publishing until location is confirmed, hides exact address until reserved (D-010), and completes QR dual-confirmation", async () => {
     const futureDeadline = new Date(Date.now() + 3 * 3600_000).toISOString();
     const futureExpiry = new Date(Date.now() + 5 * 3600_000).toISOString();
 
@@ -107,125 +107,135 @@ describe("Feeding Hand end-to-end journey & security rules", () => {
       food_type: "vegetarian",
       allergen_status: "unknown",
       allergens: [],
-      pickup_address: "KES College Canteen, Ground Floor",
+      pickup_address: "KES College Canteen, Ground Floor, Kandivali West",
       collection_deadline: futureDeadline,
       food_expiry: futureExpiry,
       donor_confirmed: true,
     });
 
-    const draft = createListing(donorKes, parsed);
+    const draft = await createListing(donorKes, parsed);
     expect(draft.status).toBe("pending_confirmation");
 
-    expect(() => publishListing(donorKes, draft.id)).toThrow(
+    await expect(publishListing(donorKes, draft.id)).rejects.toThrow(
       /location confirmation is required/i
     );
 
-    expect(() =>
+    await expect(
       confirmListingLocation(donorSpice, draft.id, {
         pickup_address: "Hijacked address",
         mode: "manual_text_confirmed",
       })
-    ).toThrow(/own listings/i);
+    ).rejects.toThrow(/own listings/i);
 
-    const locConfirmed = confirmListingLocation(donorKes, draft.id, {
-      pickup_address: "KES College Canteen, Ground Floor",
+    const locConfirmed = await confirmListingLocation(donorKes, draft.id, {
+      pickup_address: "KES College Canteen, Ground Floor, Kandivali West",
       mode: "manual_text_confirmed",
     });
     expect(locConfirmed.location_confirmed_at).not.toBeNull();
 
-    const published = publishListing(donorKes, draft.id);
+    const published = await publishListing(donorKes, draft.id);
     expect(published.status).toBe("active");
 
-    const feed = getPublicFeed();
-    expect(feed.some((l) => l.id === published.id)).toBe(true);
+    const feed = await getPublicFeed(undefined, claimerAarav);
+    const feedItem = feed.find((l) => l.id === published.id)!;
+    expect(feedItem).toBeDefined();
+    // D-010: exact address hidden before reservation
+    expect(feedItem.pickup_address).not.toContain("Ground Floor");
 
-    const claim = reservePortions(claimerAarav, published.id, 5);
+    const detailBefore = await getListingById(published.id, claimerAarav);
+    expect(detailBefore.pickup_address).not.toContain("Ground Floor");
+
+    const claim = await reservePortions(claimerAarav, published.id, 5);
     expect(claim.status).toBe("reserved");
 
-    const afterReserve = getPublicFeed().find((l) => l.id === published.id)!;
+    // D-010: exact address revealed after reservation
+    const detailAfter = await getListingById(published.id, claimerAarav);
+    expect(detailAfter.pickup_address).toContain("Ground Floor");
+
+    const afterReserve = (await getPublicFeed()).find(
+      (l) => l.id === published.id
+    )!;
     expect(afterReserve.available_quantity).toBe(35);
 
-    const issued = issuePickupToken(claimerAarav, claim.id);
+    const issued = await issuePickupToken(claimerAarav, claim.id);
     expect(issued.qr_payload).toMatch(new RegExp(`^fh1\\.${claim.id}\\.`));
 
-    expect(() => verifyPickupCode(donorSpice, issued.qr_payload)).toThrow(
-      /different donor/i
-    );
+    await expect(
+      verifyPickupCode(donorSpice, issued.qr_payload)
+    ).rejects.toThrow(/different donor/i);
 
-    expect(() =>
+    await expect(
       verifyPickupCode(donorKes, `fh1.${claim.id}.wrongtoken`)
-    ).toThrow(/Invalid pickup credential/i);
+    ).rejects.toThrow(/Invalid pickup credential/i);
 
-    const verified = verifyPickupCode(donorKes, issued.qr_payload);
+    const verified = await verifyPickupCode(donorKes, issued.qr_payload);
     expect(verified.claim.status).toBe("pickup_pending");
 
-    expect(() => verifyPickupCode(donorKes, issued.qr_payload)).toThrow(
-      /already been used/i
-    );
+    await expect(
+      verifyPickupCode(donorKes, issued.qr_payload)
+    ).rejects.toThrow(/already been used/i);
 
-    const afterHandover = confirmClaimParticipant(donorKes, claim.id);
+    const afterHandover = await confirmClaimParticipant(donorKes, claim.id);
     expect(afterHandover.status).toBe("pickup_pending");
 
-    const completed = confirmClaimParticipant(claimerAarav, claim.id);
+    const completed = await confirmClaimParticipant(claimerAarav, claim.id);
     expect(completed.status).toBe("collected");
 
-    const impact = getPlatformImpactStats();
+    const impact = await getPlatformImpactStats();
     expect(impact.portions_collected).toBeGreaterThanOrEqual(5);
   });
 
-  it("prevents overselling, supports Idempotency-Key, and restores stock on cancellation", () => {
-    const c1 = reservePortions(claimerAarav, "lst-seed-biryani", 7, {
+  it("prevents overselling, supports Idempotency-Key, and restores stock on cancellation", async () => {
+    const c1 = await reservePortions(claimerAarav, "lst-seed-biryani", 7, {
       idempotencyKey: "idem-1",
       requestHash: "hash-a",
     });
     expect(c1.quantity).toBe(7);
 
-    // Repeating same Idempotency-Key returns same claim without double reserving
-    const c1Retry = reservePortions(claimerAarav, "lst-seed-biryani", 7, {
+    const c1Retry = await reservePortions(claimerAarav, "lst-seed-biryani", 7, {
       idempotencyKey: "idem-1",
       requestHash: "hash-a",
     });
     expect(c1Retry.id).toBe(c1.id);
 
-    // Reusing same Idempotency-Key with different payload is rejected
-    expect(() =>
+    await expect(
       reservePortions(claimerAarav, "lst-seed-biryani", 2, {
         idempotencyKey: "idem-1",
         requestHash: "hash-b",
       })
-    ).toThrow(/Idempotency-Key/i);
+    ).rejects.toThrow(/Idempotency-Key/i);
 
-    expect(() => reservePortions(claimerAsha, "lst-seed-biryani", 7)).toThrow(
-      /Only 3 portions remaining/i
-    );
+    await expect(
+      reservePortions(claimerAsha, "lst-seed-biryani", 7)
+    ).rejects.toThrow(/Only 3 portions remaining/i);
 
-    const c2 = reservePortions(claimerAsha, "lst-seed-biryani", 3);
+    const c2 = await reservePortions(claimerAsha, "lst-seed-biryani", 3);
     expect(c2.quantity).toBe(3);
 
-    const cancelled = cancelClaim(claimerAarav, c1.id);
+    const cancelled = await cancelClaim(claimerAarav, c1.id);
     expect(cancelled.status).toBe("cancelled");
 
-    const listing = getPublicFeed().find((l) => l.id === "lst-seed-biryani")!;
+    const listing = (await getPublicFeed()).find(
+      (l) => l.id === "lst-seed-biryani"
+    )!;
     expect(listing.available_quantity).toBe(7);
   });
 
-  it("filters allergens safely (TC-030) and supports listing patch rules", () => {
-    // Excluding cashews must also exclude 'unknown' allergen listings (Chicken Pulao)
-    const safeFeed = getPublicFeed({ exclude_allergen: "cashews" });
+  it("filters allergens safely (TC-030) and supports listing patch rules", async () => {
+    const safeFeed = await getPublicFeed({ exclude_allergen: "cashews" });
     expect(safeFeed.some((l) => l.id === "lst-seed-biryani")).toBe(false);
     expect(safeFeed.some((l) => l.id === "lst-seed-curry")).toBe(false);
     expect(safeFeed.some((l) => l.id === "lst-seed-sandwiches")).toBe(true);
 
-    // Address change resets location confirmation when no open claims exist
-    const edited = updateListing(donorKes, "lst-seed-biryani", {
+    const edited = await updateListing(donorKes, "lst-seed-biryani", {
       pickup_address: "KES Annex Gate 3",
     });
     expect(edited.status).toBe("pending_confirmation");
     expect(edited.location_confirmed_at).toBeNull();
   });
 
-  it("enforces profile, verification, report, admin authorization, CSRF origin, and rate limit rules", () => {
-    const updatedProfile = updateOwnProfile(claimerAarav, {
+  it("enforces profile, verification, report, admin authorization, CSRF origin, and rate limit rules", async () => {
+    const updatedProfile = await updateOwnProfile(claimerAarav, {
       name: "Aarav M.",
       organisation_name: "Campus Rescue",
       contact_phone: "+91 9800000000",
@@ -233,33 +243,33 @@ describe("Feeding Hand end-to-end journey & security rules", () => {
     expect(updatedProfile.name).toBe("Aarav M.");
     expect(updatedProfile.role).toBe("claimer");
 
-    const verReq = submitVerification(donorKes, {
+    const verReq = await submitVerification(donorKes, {
       verification_type: "organisation",
       details: { reg: "KES-123" },
     });
     expect(verReq.status).toBe("pending");
 
-    // Non-admin cannot review verification
-    expect(() =>
+    await expect(
       reviewVerification(claimerAarav, verReq.id, { status: "approved" })
-    ).toThrow(/Admin access required/i);
+    ).rejects.toThrow(/Admin access required/i);
 
-    const approved = reviewVerification(testAdmin, verReq.id, {
+    const approved = await reviewVerification(testAdmin, verReq.id, {
       status: "approved",
     });
     expect(approved.status).toBe("approved");
 
-    const rep = createReport(claimerAarav, {
+    const rep = await createReport(claimerAarav, {
       listing_id: "lst-seed-biryani",
       reason: "Counter was closed early",
     });
-    const resolved = resolveReport(testAdmin, rep.id, { status: "resolved" });
+    const resolved = await resolveReport(testAdmin, rep.id, {
+      status: "resolved",
+    });
     expect(resolved.status).toBe("resolved");
 
-    const logs = listAuditLogs(testAdmin, 20);
+    const logs = await listAuditLogs(testAdmin, 20);
     expect(logs.length).toBeGreaterThan(0);
 
-    // Origin CSRF check rejects cross-origin mutation
     const evilReq = new Request("http://localhost:3000/api/claims", {
       method: "POST",
       headers: {
@@ -269,7 +279,6 @@ describe("Feeding Hand end-to-end journey & security rules", () => {
     });
     expect(() => assertSameOrigin(evilReq)).toThrow(/Cross-origin/i);
 
-    // Rate limit rejects excess requests
     checkRateLimit("test-bucket", 2, 60_000);
     checkRateLimit("test-bucket", 2, 60_000);
     expect(() => checkRateLimit("test-bucket", 2, 60_000)).toThrow(

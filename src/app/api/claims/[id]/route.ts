@@ -9,7 +9,7 @@ export async function GET(
   try {
     const user = await requireDemoSession();
     const { id } = await context.params;
-    const claim = getClaimForParticipant(user, id);
+    const claim = await getClaimForParticipant(user, id);
     return ok({ claim });
   } catch (err) {
     return fail(err);

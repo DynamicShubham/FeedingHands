@@ -23,7 +23,7 @@ import { useDemoSession } from "@/components/DemoSessionProvider";
 export function AppHeader() {
   const pathname = usePathname();
   const router = useRouter();
-  const { account, accounts, switchAccount, resetDemoData, loading } =
+  const { account, accounts, switchAccount, resetDemoData, refreshSession, loading } =
     useDemoSession();
   const [switching, setSwitching] = useState(false);
   const [offline, setOffline] = useState(false);
@@ -60,6 +60,13 @@ export function AppHeader() {
   };
 
   const handleReset = async () => {
+    if (
+      !window.confirm(
+        "Reset all Demo Mode listings, claims, and activity back to sample defaults?"
+      )
+    ) {
+      return;
+    }
     setSwitching(true);
     try {
       await resetDemoData();
@@ -69,8 +76,29 @@ export function AppHeader() {
     }
   };
 
+  const handleSignOut = async () => {
+    setSwitching(true);
+    try {
+      const { createSupabaseBrowserClient } = await import(
+        "@/lib/supabase/client"
+      );
+      const supabase = createSupabaseBrowserClient();
+      await supabase.auth.signOut();
+      await refreshSession();
+      router.push("/login");
+    } finally {
+      setSwitching(false);
+    }
+  };
+
   const navLinks =
-    account?.role === "donor"
+    account?.role === "admin"
+      ? [
+          { href: "/admin", label: "Admin Queue", icon: LayoutDashboard },
+          { href: "/impact", label: "Impact", icon: BarChart3 },
+          { href: "/profile", label: "Profile", icon: User },
+        ]
+      : account?.role === "donor"
       ? [
           { href: "/donor", label: "Donor Dashboard", icon: LayoutDashboard },
           { href: "/donor/create", label: "Donate Food", icon: PlusCircle },
@@ -98,51 +126,62 @@ export function AppHeader() {
           { href: "/login", label: "Sign In", icon: LogIn },
         ];
 
+  if (pathname === "/") {
+    return offline ? (
+      <div className="flex items-center justify-center gap-2 border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs font-semibold text-[#B91C1C]">
+        <WifiOff className="h-3.5 w-3.5" />
+        You appear offline. Actions cannot be saved until connection is restored.
+      </div>
+    ) : null;
+  }
+
   return (
-    <header className="sticky top-0 z-30 border-b border-[#D6D3D1] bg-white/95 backdrop-blur">
+    <header className="sticky top-0 z-30 border-b border-[#DBE3F4] bg-white/90 backdrop-blur-md">
       {offline && (
         <div className="flex items-center justify-center gap-2 border-b border-red-200 bg-red-50 px-4 py-1.5 text-xs font-semibold text-[#B91C1C]">
           <WifiOff className="h-3.5 w-3.5" />
           You appear offline. Actions cannot be saved until connection is restored.
         </div>
       )}
-      {/* Session Mode Disclosure Banner */}
-      <div className="border-b border-amber-200 bg-amber-50 px-4 py-1.5 text-center text-xs font-medium text-[#B45309]">
+
+      {/* Session Mode Disclosure Strip */}
+      <div className="bg-[#3B1AF5] px-4 py-1.5 text-center text-xs font-semibold text-white">
         {account && !account.is_demo
           ? `Signed in via Supabase Auth as ${account.name} (${account.role}) — ${account.badge_label}`
-          : "Demo Mode Active — Demo accounts are simulated for hackathon demonstration (use Sign In for Supabase Auth)."}
+          : "Demo Mode Active — Simulated personas for demonstration (use Log in for Supabase Auth)."}
       </div>
 
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
-        <div className="flex items-center gap-6">
+        <div className="flex items-center gap-5">
           <Link
             href="/"
-            className="flex items-center gap-2 text-lg font-bold tracking-tight text-[#166534]"
+            className="flex items-center gap-2 text-lg font-extrabold tracking-tight text-[#141B29]"
           >
-            <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#166534] text-white">
+            <span
+              className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#3B1AF5] text-white"
+              style={{ boxShadow: "var(--fh-shadow-clay-btn)" }}
+            >
               <HandHeart className="h-5 w-5" />
             </span>
-            <span>Feeding Hand</span>
+            <span>feeding hand</span>
           </Link>
 
           <nav className="hidden items-center gap-1 md:flex">
             {navLinks.map((item) => {
               const Icon = item.icon;
               const active =
-                item.href === "/"
-                  ? pathname === "/"
-                  : pathname === item.href ||
-                    (item.href !== "/donor" &&
-                      item.href !== "/claimer" &&
-                      pathname.startsWith(item.href));
+                pathname === item.href ||
+                (item.href !== "/donor" &&
+                  item.href !== "/claimer" &&
+                  pathname.startsWith(item.href));
               return (
                 <Link
                   key={item.href}
                   href={item.href}
-                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`inline-flex min-h-[40px] items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-bold transition-colors ${
                     active
-                      ? "bg-[#166534] text-white"
-                      : "text-[#57534E] hover:bg-stone-100 hover:text-[#1C1917]"
+                      ? "bg-[#3B1AF5] text-white shadow-sm"
+                      : "text-[#475569] hover:bg-[#EEF3FF] hover:text-[#141B29]"
                   }`}
                 >
                   <Icon className="h-4 w-4" />
@@ -154,8 +193,11 @@ export function AppHeader() {
         </div>
 
         <div className="flex items-center gap-2">
-          <div className="flex items-center gap-1.5 rounded-lg border border-[#D6D3D1] bg-[#FAFAF7] px-2.5 py-1">
-            <UserCheck className="h-4 w-4 shrink-0 text-[#166534]" />
+          <div
+            className="flex items-center gap-1.5 rounded-xl border border-[#DBE3F4] bg-[#F4F6FF] px-3 py-1"
+            style={{ boxShadow: "var(--fh-shadow-clay-pill)" }}
+          >
+            <UserCheck className="h-4 w-4 shrink-0 text-[#3B1AF5]" />
             <label htmlFor="demo-role-switcher" className="sr-only">
               Switch Demo Account
             </label>
@@ -164,7 +206,7 @@ export function AppHeader() {
               value={account?.id || ""}
               onChange={handleRoleChange}
               disabled={loading || switching}
-              className="max-w-[210px] bg-transparent py-1 text-sm font-medium text-[#1C1917] focus:outline-none"
+              className="max-w-[205px] bg-transparent py-1 text-sm font-bold text-[#141B29] focus:outline-none"
             >
               <option value="" disabled>
                 Choose Demo Role...
@@ -195,16 +237,27 @@ export function AppHeader() {
             onClick={handleReset}
             disabled={switching}
             title="Reset sample demo data"
-            className="inline-flex min-h-[40px] items-center gap-1 rounded-lg border border-[#D6D3D1] bg-white px-2.5 py-1.5 text-xs font-medium text-[#57534E] hover:bg-stone-50 hover:text-[#1C1917] disabled:opacity-50"
+            className="fh-clay-btn-secondary inline-flex min-h-[40px] items-center gap-1 border border-[#DBE3F4] px-3 py-1.5 text-xs font-bold text-[#141B29] disabled:opacity-50"
           >
-            <RotateCcw className="h-3.5 w-3.5" />
+            <RotateCcw className="h-3.5 w-3.5 text-[#3B1AF5]" />
             <span className="hidden sm:inline">Reset Demo</span>
           </button>
+
+          {account && !account.is_demo && (
+            <button
+              type="button"
+              onClick={() => void handleSignOut()}
+              disabled={switching}
+              className="fh-clay-btn-secondary inline-flex min-h-[40px] items-center border border-[#DBE3F4] px-3 py-1.5 text-xs font-bold text-[#B91C1C]"
+            >
+              Sign out
+            </button>
+          )}
         </div>
       </div>
 
       {/* Mobile navigation strip */}
-      <nav className="flex items-center gap-1 overflow-x-auto border-t border-stone-200 px-4 py-2 md:hidden">
+      <nav className="flex items-center gap-1.5 overflow-x-auto border-t border-[#DBE3F4] px-4 py-2 md:hidden">
         {navLinks.map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href;
@@ -212,10 +265,10 @@ export function AppHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium ${
+              className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold ${
                 active
-                  ? "bg-[#166534] text-white"
-                  : "bg-stone-100 text-[#57534E]"
+                  ? "bg-[#3B1AF5] text-white"
+                  : "bg-[#EEF3FF] text-[#475569]"
               }`}
             >
               <Icon className="h-3.5 w-3.5" />

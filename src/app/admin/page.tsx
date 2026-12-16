@@ -3,8 +3,13 @@
 import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, FileText, Flag, ShieldAlert, XCircle } from "lucide-react";
 import { useDemoSession } from "@/components/DemoSessionProvider";
+import { ClayBanner, ClayCard } from "@/components/ui/Clay";
 import { formatDateTime } from "@/lib/format";
-import type { AuditEvent, ReportRecord, VerificationRequest } from "@/types/domain";
+import type {
+  AuditEvent,
+  ReportRecord,
+  VerificationRequest,
+} from "@/types/domain";
 
 export default function AdminDashboardPage() {
   const { account, loading: sessionLoading } = useDemoSession();
@@ -72,63 +77,57 @@ export default function AdminDashboardPage() {
 
   if (sessionLoading) {
     return (
-      <div className="py-12 text-center text-sm text-[#57534E]">Loading...</div>
+      <div className="py-12 text-center text-sm text-[#475569]">Loading...</div>
     );
   }
 
   if (!account || account.role !== "admin") {
     return (
-      <div className="mx-auto max-w-xl rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-[#B91C1C]">
-        <div className="flex items-center gap-2 font-bold">
+      <ClayCard className="mx-auto max-w-xl border border-red-200 bg-red-50 p-6 text-sm text-[#B91C1C]">
+        <div className="flex items-center gap-2 font-extrabold">
           <ShieldAlert className="h-5 w-5" />
           <span>403 Forbidden — Admin Role Required</span>
         </div>
-        <p className="mt-2">
+        <p className="mt-2 font-medium">
           Admin accounts cannot be self-assigned or selected in Demo Mode. Sign
           in with an operator-provisioned admin account to access verification
           queues, reports, and audit logs.
         </p>
-      </div>
+      </ClayCard>
     );
   }
 
   return (
     <div className="space-y-8 pb-12">
-      <div>
-        <h1 className="text-2xl font-bold text-[#1C1917] sm:text-3xl">
-          Admin Moderation & Audit
-        </h1>
-        <p className="text-sm text-[#57534E]">
-          Review organisation verification requests, resolve reports, and
-          inspect append-only audit logs.
-        </p>
-      </div>
+      <ClayBanner
+        eyebrow="Operations"
+        title="Admin Moderation & Audit"
+        subtitle="Review organisation verification requests, resolve reports, and inspect append-only audit logs."
+      />
 
       {feedback && (
-        <div className="rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-[#166534]">
+        <ClayCard className="border border-emerald-300 bg-emerald-50 p-3 text-sm font-bold text-[#166534]">
           {feedback}
-        </div>
+        </ClayCard>
       )}
 
-      {/* Verifications */}
       <section className="space-y-3">
-        <h2 className="text-lg font-bold text-[#1C1917]">
+        <h2 className="text-lg font-extrabold text-[#141B29]">
           Verification Queue ({verifications.length})
         </h2>
         {verifications.length === 0 ? (
-          <p className="text-sm text-[#57534E]">Queue clear.</p>
+          <ClayCard className="p-5 text-sm text-[#475569]">
+            Queue clear.
+          </ClayCard>
         ) : (
           <div className="space-y-3">
             {verifications.map((v) => (
-              <div
-                key={v.id}
-                className="rounded-xl border border-[#D6D3D1] bg-white p-4 space-y-2"
-              >
+              <ClayCard key={v.id} className="space-y-2 p-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-bold text-[#1C1917]">
+                  <span className="font-extrabold text-[#141B29]">
                     {v.user_name} ({v.user_role}) — {v.verification_type}
                   </span>
-                  <span className="rounded-full bg-stone-100 px-2.5 py-0.5 text-xs font-semibold">
+                  <span className="rounded-full bg-[#EEF3FF] px-3 py-0.5 text-xs font-bold text-[#3B1AF5]">
                     {v.status}
                   </span>
                 </div>
@@ -141,12 +140,12 @@ export default function AdminDashboardPage() {
                       onChange={(e) =>
                         setNotes({ ...notes, [v.id]: e.target.value })
                       }
-                      className="min-w-[220px] flex-1 rounded-lg border border-[#D6D3D1] px-3 py-1.5 text-xs"
+                      className="min-w-[220px] flex-1 rounded-xl border border-[#DBE3F4] px-3 py-1.5 text-xs"
                     />
                     <button
                       type="button"
                       onClick={() => void decideVerification(v.id, "approved")}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-semibold text-white"
+                      className="fh-clay-btn-primary inline-flex items-center gap-1 px-3 py-1.5 text-xs font-bold"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
                       Approve
@@ -154,37 +153,38 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => void decideVerification(v.id, "rejected")}
-                      className="inline-flex items-center gap-1 rounded-lg bg-[#B91C1C] px-3 py-1.5 text-xs font-semibold text-white"
+                      className="inline-flex items-center gap-1 rounded-xl bg-[#B91C1C] px-3 py-1.5 text-xs font-bold text-white"
                     >
                       <XCircle className="h-3.5 w-3.5" />
                       Reject
                     </button>
                   </div>
                 )}
-              </div>
+              </ClayCard>
             ))}
           </div>
         )}
       </section>
 
-      {/* Reports */}
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-[#1C1917]">
+        <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#141B29]">
           <Flag className="h-4 w-4 text-[#B45309]" />
           Reports ({reports.length})
         </h2>
         {reports.length === 0 ? (
-          <p className="text-sm text-[#57534E]">No open reports.</p>
+          <ClayCard className="p-5 text-sm text-[#475569]">
+            No open reports.
+          </ClayCard>
         ) : (
           <div className="space-y-2">
             {reports.map((r) => (
-              <div
+              <ClayCard
                 key={r.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D6D3D1] bg-white p-4"
+                className="flex flex-wrap items-center justify-between gap-3 p-4"
               >
                 <div className="text-sm">
-                  <p className="font-semibold text-[#1C1917]">{r.reason}</p>
-                  <p className="text-xs text-[#57534E]">
+                  <p className="font-bold text-[#141B29]">{r.reason}</p>
+                  <p className="text-xs text-[#475569]">
                     Reported by {r.reporter_name} • {r.status}
                   </p>
                 </div>
@@ -193,48 +193,47 @@ export default function AdminDashboardPage() {
                     <button
                       type="button"
                       onClick={() => void decideReport(r.id, "resolved")}
-                      className="rounded-lg bg-[#166534] px-3 py-1.5 text-xs font-semibold text-white"
+                      className="fh-clay-btn-primary px-3 py-1.5 text-xs font-bold"
                     >
                       Resolve
                     </button>
                     <button
                       type="button"
                       onClick={() => void decideReport(r.id, "dismissed")}
-                      className="rounded-lg border border-[#D6D3D1] px-3 py-1.5 text-xs font-medium"
+                      className="fh-clay-btn-secondary border border-[#DBE3F4] px-3 py-1.5 text-xs font-bold"
                     >
                       Dismiss
                     </button>
                   </div>
                 )}
-              </div>
+              </ClayCard>
             ))}
           </div>
         )}
       </section>
 
-      {/* Audit Log */}
       <section className="space-y-3">
-        <h2 className="flex items-center gap-2 text-lg font-bold text-[#1C1917]">
-          <FileText className="h-4 w-4 text-[#166534]" />
+        <h2 className="flex items-center gap-2 text-lg font-extrabold text-[#141B29]">
+          <FileText className="h-4 w-4 text-[#3B1AF5]" />
           Audit Log ({auditLogs.length})
         </h2>
-        <div className="rounded-xl border border-[#D6D3D1] bg-white p-4">
-          <ul className="divide-y divide-stone-100 text-xs">
+        <ClayCard className="p-4">
+          <ul className="divide-y divide-[#EEF3FF] text-xs">
             {auditLogs.map((ev) => (
               <li
                 key={ev.id}
                 className="flex flex-wrap items-center justify-between gap-2 py-2"
               >
-                <span className="font-mono text-[#1C1917]">
+                <span className="font-mono text-[#141B29]">
                   {ev.action} ({ev.entity_type}:{ev.entity_id})
                 </span>
-                <span className="text-[#57534E]">
+                <span className="text-[#475569]">
                   {formatDateTime(ev.created_at)}
                 </span>
               </li>
             ))}
           </ul>
-        </div>
+        </ClayCard>
       </section>
     </div>
   );

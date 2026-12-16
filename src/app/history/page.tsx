@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, CheckCircle2, Flag } from "lucide-react";
 import { useDemoSession } from "@/components/DemoSessionProvider";
 import { ClaimStatusBadge } from "@/components/StatusBadges";
+import { ClayBanner, ClayButton, ClayCard } from "@/components/ui/Clay";
 import { formatDateTime } from "@/lib/format";
 import type { EnrichedClaim } from "@/services/claims";
 
@@ -56,15 +57,15 @@ export default function HistoryPage() {
 
   if (sessionLoading) {
     return (
-      <div className="py-12 text-center text-sm text-[#57534E]">Loading...</div>
+      <div className="py-12 text-center text-sm text-[#475569]">Loading...</div>
     );
   }
 
   if (!account) {
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-stone-200 bg-white p-6 text-center text-sm text-[#57534E]">
+      <ClayCard className="mx-auto max-w-lg text-center text-sm text-[#475569]">
         Choose a Demo account or sign in to view your activity history.
-      </div>
+      </ClayCard>
     );
   }
 
@@ -74,93 +75,87 @@ export default function HistoryPage() {
 
   return (
     <div className="mx-auto max-w-4xl space-y-6 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-[#1C1917]">Activity History</h1>
-          <p className="text-sm text-[#57534E]">
-            Track past and current claims for {account.name} ({account.role}).
-          </p>
-        </div>
-
-        <select
-          aria-label="Filter history by status"
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-[#D6D3D1] bg-white px-3 py-2 text-sm font-medium"
-        >
-          <option value="all">All Statuses</option>
-          <option value="reserved">Reserved</option>
-          <option value="pickup_pending">Awaiting Confirmation</option>
-          <option value="collected">Collected</option>
-          <option value="cancelled">Cancelled</option>
-          <option value="expired">Expired</option>
-        </select>
-      </div>
+      <ClayBanner
+        eyebrow="Activity Log"
+        title="Activity History"
+        subtitle={`Track past and current claims for ${account.name} (${account.role}).`}
+        actions={
+          <select
+            aria-label="Filter history by status"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="rounded-xl border border-white bg-white px-3.5 py-2 text-sm font-bold text-[#141B29]"
+          >
+            <option value="all">All Statuses</option>
+            <option value="reserved">Reserved</option>
+            <option value="pickup_pending">Awaiting Confirmation</option>
+            <option value="collected">Collected</option>
+            <option value="cancelled">Cancelled</option>
+            <option value="expired">Expired</option>
+          </select>
+        }
+      />
 
       {feedback && (
-        <div className="flex items-center gap-2 rounded-xl border border-emerald-300 bg-emerald-50 p-3 text-sm font-medium text-[#166534]">
+        <ClayCard className="flex items-center gap-2 border border-emerald-300 bg-emerald-50 p-3 text-sm font-bold text-[#166534]">
           <CheckCircle2 className="h-4 w-4" />
           <span>{feedback}</span>
-        </div>
+        </ClayCard>
       )}
 
       {reportTarget && (
-        <form
-          onSubmit={handleReportSubmit}
-          className="rounded-xl border border-amber-300 bg-amber-50 p-4 space-y-3"
-        >
-          <div className="flex items-center gap-2 font-bold text-[#B45309]">
-            <AlertTriangle className="h-4 w-4" />
-            <span>Report Problem — {reportTarget.listing.food_name}</span>
-          </div>
-          <textarea
-            required
-            minLength={5}
-            rows={2}
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="Describe what went wrong (no-show, mismatch, safety concern)..."
-            className="w-full rounded-lg border border-[#D6D3D1] bg-white p-2.5 text-sm"
-          />
-          <div className="flex gap-2">
-            <button
-              type="submit"
-              className="rounded-lg bg-[#B45309] px-4 py-2 text-xs font-semibold text-white"
-            >
-              Submit Report
-            </button>
-            <button
-              type="button"
-              onClick={() => setReportTarget(null)}
-              className="rounded-lg border border-[#D6D3D1] bg-white px-4 py-2 text-xs font-medium"
-            >
-              Cancel
-            </button>
-          </div>
+        <form onSubmit={handleReportSubmit}>
+          <ClayCard className="border border-amber-300 bg-amber-50 p-5 space-y-3">
+            <div className="flex items-center gap-2 font-extrabold text-[#B45309]">
+              <AlertTriangle className="h-4 w-4" />
+              <span>Report Problem — {reportTarget.listing.food_name}</span>
+            </div>
+            <textarea
+              required
+              minLength={5}
+              rows={2}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              placeholder="Describe what went wrong (no-show, mismatch, safety concern)..."
+              className="w-full rounded-xl border border-[#DBE3F4] bg-white p-3 text-sm"
+            />
+            <div className="flex gap-2">
+              <ClayButton type="submit" variant="primary">
+                Submit Report
+              </ClayButton>
+              <ClayButton
+                type="button"
+                variant="secondary"
+                onClick={() => setReportTarget(null)}
+              >
+                Cancel
+              </ClayButton>
+            </div>
+          </ClayCard>
         </form>
       )}
 
       {loading ? (
-        <p className="text-sm text-[#57534E]">Loading activity...</p>
+        <p className="text-sm text-[#475569]">Loading activity...</p>
       ) : filtered.length === 0 ? (
-        <div className="rounded-xl border border-dashed border-[#D6D3D1] bg-white p-8 text-center text-sm text-[#57534E]">
+        <ClayCard className="p-8 text-center text-sm text-[#475569]">
           No past activity matching this filter.
-        </div>
+        </ClayCard>
       ) : (
         <div className="space-y-3">
           {filtered.map((c) => (
-            <div
+            <ClayCard
               key={c.id}
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D6D3D1] bg-white p-4"
+              className="flex flex-wrap items-center justify-between gap-3 p-4"
             >
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
-                  <span className="font-bold text-[#1C1917]">
+                  <span className="font-extrabold text-[#141B29]">
                     {c.listing.food_name}
                   </span>
                   <ClaimStatusBadge status={c.status} />
                 </div>
-                <p className="text-xs text-[#57534E]">
+                <p className="text-xs text-[#475569]">
                   {c.quantity} {c.listing.unit} • Claimer: {c.claimer_name} •{" "}
                   {formatDateTime(c.created_at)}
                 </p>
@@ -168,12 +163,12 @@ export default function HistoryPage() {
               <button
                 type="button"
                 onClick={() => setReportTarget(c)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#D6D3D1] px-3 py-1.5 text-xs font-medium text-[#57534E] hover:bg-stone-50"
+                className="fh-clay-btn-secondary inline-flex items-center gap-1 border border-[#DBE3F4] px-3 py-1.5 text-xs font-bold text-[#475569]"
               >
-                <Flag className="h-3.5 w-3.5" />
+                <Flag className="h-3.5 w-3.5 text-[#B45309]" />
                 Report Issue
               </button>
-            </div>
+            </ClayCard>
           ))}
         </div>
       )}

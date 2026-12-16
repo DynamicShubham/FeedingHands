@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
@@ -13,6 +13,7 @@ import {
 import { useDemoSession } from "@/components/DemoSessionProvider";
 import { RoleGuardBanner } from "@/components/RoleGuardBanner";
 import { ClaimStatusBadge } from "@/components/StatusBadges";
+import { ClayBanner, ClayButton, ClayCard } from "@/components/ui/Clay";
 import type { EnrichedClaim } from "@/services/claims";
 import type { Claim, Listing } from "@/types/domain";
 
@@ -29,6 +30,26 @@ export default function DonorVerifyPage() {
   } | null>(null);
   const [pendingClaims, setPendingClaims] = useState<EnrichedClaim[]>([]);
   const [cameraActive, setCameraActive] = useState(false);
+  const scannerRef = useRef<{ stop: () => Promise<void>; clear: () => void } | null>(null);
+
+  const stopCamera = useCallback(async () => {
+    if (scannerRef.current) {
+      try {
+        await scannerRef.current.stop();
+        scannerRef.current.clear();
+      } catch {
+        // ignore stop/clear errors
+      }
+      scannerRef.current = null;
+    }
+    setCameraActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      void stopCamera();
+    };
+  }, [stopCamera]);
 
   const loadClaims = useCallback(async () => {
     if (!account || account.role !== "donor") return;
@@ -116,25 +137,18 @@ export default function DonorVerifyPage() {
     try {
       const { Html5Qrcode } = await import("html5-qrcode");
       const scanner = new Html5Qrcode("fh-qr-reader");
+      scannerRef.current = scanner;
       await scanner.start(
         { facingMode: "environment" },
         { fps: 10, qrbox: { width: 220, height: 220 } },
         async (decodedText) => {
           setCode(decodedText.trim());
-          setCameraActive(false);
-          try {
-            await scanner.stop();
-            scanner.clear();
-          } catch {
-            // ignore cleanup errors
-          }
+          await stopCamera();
         },
-        () => {
-          // ignore per-frame non-match
-        }
+        () => {}
       );
     } catch {
-      setCameraActive(false);
+      await stopCamera();
       setErrorMsg(
         "Camera access was denied or unavailable. Please paste the claimer's pickup code manually."
       );
@@ -143,7 +157,7 @@ export default function DonorVerifyPage() {
 
   if (sessionLoading) {
     return (
-      <div className="py-12 text-center text-sm text-[#57534E]">
+      <div className="py-12 text-center text-sm text-[#475569]">
         Loading demo session...
       </div>
     );
@@ -157,180 +171,178 @@ export default function DonorVerifyPage() {
     <div className="mx-auto max-w-3xl space-y-6 pb-12">
       <Link
         href="/donor"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-[#57534E] hover:text-[#1C1917]"
+        className="inline-flex items-center gap-1.5 text-sm font-bold text-[#475569] hover:text-[#3B1AF5]"
       >
         <ArrowLeft className="h-4 w-4" />
         Back to Donor Dashboard
       </Link>
 
-      <div>
-        <h1 className="text-2xl font-bold text-[#1C1917] sm:text-3xl">
-          Verify Pickup Credential
-        </h1>
-        <p className="mt-1 text-sm text-[#57534E]">
-          Scan or paste the claimer&apos;s pickup code. Scanning verifies and
-          consumes the single-use token, then requires your explicit{" "}
-          <strong>Confirm Handover</strong> action.
-        </p>
-      </div>
+      <ClayBanner
+        eyebrow="Counter Verification"
+        title="Verify Pickup Credential"
+        subtitle="Scan or paste the claimer's single-use pickup code. Scanning consumes the token, then requires your explicit Confirm Handover."
+      />
 
-      {/* Verify Form */}
-      <form
-        onSubmit={handleVerify}
-        className="rounded-xl border border-[#D6D3D1] bg-white p-5 shadow-sm space-y-4"
-      >
-        <div className="flex items-center justify-between gap-2">
-          <label
-            htmlFor="pickup-code-input"
-            className="text-sm font-semibold text-[#1C1917]"
+      <form onSubmit={handleVerify}>
+        <ClayCard className="space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <label
+              htmlFor="pickup-code-input"
+              className="text-sm font-extrabold text-[#141B29]"
+            >
+              Claimer Pickup Code
+            </label>
+            <ClayButton
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                cameraActive ? void stopCamera() : void tryCameraScan()
+              }
+              className="min-h-[38px] border border-[#DBE3F4] px-3 py-1.5 text-xs"
+            >
+              <Camera className="h-3.5 w-3.5 text-[#3B1AF5]" />
+              {cameraActive ? "Stop Camera" : "Scan with Camera"}
+            </ClayButton>
+          </div>
+
+          <div
+            id="fh-qr-reader"
+            className={
+              cameraActive
+                ? "overflow-hidden rounded-2xl border border-[#DBE3F4]"
+                : "hidden"
+            }
+          />
+
+          <input
+            id="pickup-code-input"
+            type="text"
+            value={code}
+            onChange={(e) => setCode(e.target.value)}
+            placeholder="Paste code starting with fh1...."
+            className="w-full rounded-xl border border-[#DBE3F4] bg-[#F4F6FF]/70 px-3.5 py-3 font-mono text-sm text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none"
+          />
+
+          <ClayButton
+            type="submit"
+            variant="primary"
+            disabled={verifying || code.trim().length < 5}
+            className="w-full"
           >
-            Claimer Pickup Code
-          </label>
-          <button
-            type="button"
-            onClick={() => void tryCameraScan()}
-            disabled={cameraActive}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-[#D6D3D1] px-3 py-1.5 text-xs font-semibold text-[#1C1917] hover:bg-stone-50"
-          >
-            <Camera className="h-3.5 w-3.5" />
-            {cameraActive ? "Scanning..." : "Scan with Camera"}
-          </button>
-        </div>
-
-        <div
-          id="fh-qr-reader"
-          className={cameraActive ? "overflow-hidden rounded-lg border border-stone-200" : "hidden"}
-        />
-
-        <input
-          id="pickup-code-input"
-          type="text"
-          value={code}
-          onChange={(e) => setCode(e.target.value)}
-          placeholder="Paste code starting with fh1...."
-          className="w-full rounded-lg border border-[#D6D3D1] bg-[#FAFAF7] px-3 py-3 font-mono text-sm text-[#1C1917] focus:border-[#166534] focus:outline-none"
-        />
-
-        <button
-          type="submit"
-          disabled={verifying || code.trim().length < 5}
-          className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14532D] disabled:opacity-50"
-        >
-          <QrCode className="h-4 w-4" />
-          {verifying ? "Verifying Credential..." : "Verify Pickup Code"}
-        </button>
+            <QrCode className="h-4 w-4" />
+            {verifying ? "Verifying Credential..." : "Verify Pickup Code"}
+          </ClayButton>
+        </ClayCard>
       </form>
 
       {errorMsg && (
-        <div
-          role="alert"
-          className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-[#B91C1C]"
-        >
+        <ClayCard className="flex items-start gap-2 border border-red-300 bg-red-50 p-4 text-sm font-bold text-[#B91C1C]">
           <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0" />
           <div>
-            <p className="font-bold">Pickup Credential Rejected</p>
-            <p>{errorMsg}</p>
+            <p className="font-extrabold">Pickup Credential Rejected</p>
+            <p className="font-medium">{errorMsg}</p>
           </div>
-        </div>
+        </ClayCard>
       )}
 
       {verifiedData && (
-        <div className="rounded-xl border-2 border-[#166534] bg-white p-6 shadow-sm space-y-4">
+        <ClayCard className="border-2 border-[#3B1AF5] space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-[#166534]">
+            <div className="flex items-center gap-2 text-[#3B1AF5]">
               <ShieldCheck className="h-5 w-5" />
-              <h2 className="text-lg font-bold">Pickup Code Verified</h2>
+              <h2 className="text-lg font-extrabold">Pickup Code Verified</h2>
             </div>
             <ClaimStatusBadge status={verifiedData.claim.status} />
           </div>
 
-          <p className="text-sm text-[#57534E]">{verifiedData.message}</p>
+          <p className="text-sm text-[#475569]">{verifiedData.message}</p>
 
-          <div className="grid gap-3 rounded-xl border border-stone-200 bg-[#FAFAF7] p-4 sm:grid-cols-3 text-sm">
+          <div className="grid gap-3 rounded-2xl border border-[#DBE3F4] bg-[#F4F6FF] p-4 sm:grid-cols-3 text-sm">
             <div>
-              <p className="text-xs text-[#57534E]">Claimer</p>
-              <p className="font-semibold text-[#1C1917]">
+              <p className="text-xs text-[#475569]">Claimer</p>
+              <p className="font-extrabold text-[#141B29]">
                 {verifiedData.claim.claimer_name}
               </p>
-              <p className="text-xs text-[#57534E]">
+              <p className="text-xs text-[#475569]">
                 {verifiedData.claim.claimer_organisation}
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">Food Listing</p>
-              <p className="font-semibold text-[#1C1917]">
+              <p className="text-xs text-[#475569]">Food Listing</p>
+              <p className="font-extrabold text-[#141B29]">
                 {verifiedData.listing.food_name}
               </p>
             </div>
             <div>
-              <p className="text-xs text-[#57534E]">Portions to Hand Over</p>
-              <p className="text-lg font-bold text-[#166534]">
+              <p className="text-xs text-[#475569]">Portions to Hand Over</p>
+              <p className="text-lg font-extrabold text-[#166534]">
                 {verifiedData.claim.quantity} {verifiedData.listing.unit}
               </p>
             </div>
           </div>
 
           {!verifiedData.claim.handover_confirmed_at ? (
-            <button
+            <ClayButton
               type="button"
+              variant="primary"
               disabled={confirmingId === verifiedData.claim.id}
               onClick={() => void handleConfirmHandover(verifiedData.claim.id)}
-              className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg bg-[#166534] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#14532D] disabled:opacity-50"
+              className="w-full"
             >
               <CheckCircle2 className="h-4 w-4" />
               Confirm Handover
-            </button>
+            </ClayButton>
           ) : (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-[#166534]">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-bold text-[#166534]">
               Handover confirmed by you.{" "}
               {verifiedData.claim.receipt_confirmed_at
                 ? "Claimer receipt also confirmed — collection is complete!"
-                : "Ask the claimer to tap 'Confirm Receipt' on their reservation screen to complete collection."}
+                : "Ask the claimer to tap 'Confirm Food Receipt' on their reservation screen to complete collection."}
             </div>
           )}
-        </div>
+        </ClayCard>
       )}
 
-      {/* Pending pickups list */}
       <section className="space-y-3">
-        <h2 className="text-base font-bold text-[#1C1917]">
+        <h2 className="text-base font-extrabold text-[#141B29]">
           Active & Awaiting Handover Claims ({pendingClaims.length})
         </h2>
         {pendingClaims.length === 0 ? (
-          <p className="text-sm text-[#57534E]">
+          <p className="text-sm text-[#475569]">
             No pending claims on your listings right now.
           </p>
         ) : (
-          <div className="space-y-2">
+          <div className="space-y-2.5">
             {pendingClaims.map((c) => (
-              <div
+              <ClayCard
                 key={c.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#D6D3D1] bg-white p-4"
+                className="flex flex-wrap items-center justify-between gap-3 p-4"
               >
                 <div className="space-y-0.5 text-sm">
                   <div className="flex items-center gap-2">
-                    <span className="font-semibold text-[#1C1917]">
+                    <span className="font-extrabold text-[#141B29]">
                       {c.claimer_name}
                     </span>
                     <ClaimStatusBadge status={c.status} />
                   </div>
-                  <p className="text-xs text-[#57534E]">
+                  <p className="text-xs text-[#475569]">
                     {c.quantity} {c.listing.unit} of {c.listing.food_name}
                   </p>
                 </div>
 
                 {c.status === "pickup_pending" && !c.handover_confirmed_at && (
-                  <button
+                  <ClayButton
                     type="button"
+                    variant="primary"
                     disabled={confirmingId === c.id}
                     onClick={() => void handleConfirmHandover(c.id)}
-                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-lg bg-[#166534] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#14532D]"
+                    className="min-h-[40px] px-3.5 py-2 text-xs"
                   >
                     <CheckCircle2 className="h-3.5 w-3.5" />
                     Confirm Handover
-                  </button>
+                  </ClayButton>
                 )}
-              </div>
+              </ClayCard>
             ))}
           </div>
         )}

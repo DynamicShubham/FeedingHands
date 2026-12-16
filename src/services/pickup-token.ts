@@ -1,6 +1,9 @@
 import crypto from "node:crypto";
+import { getIntegrationConfigStatus } from "@/lib/env";
 import { AppError } from "@/lib/errors";
 import { expireDueRecords, mutateStore } from "@/lib/store";
+import { mapSupabaseError } from "@/lib/supabase/errors";
+import { createSupabaseServerClient } from "@/lib/supabase/server";
 import type { Claim, DemoAccount, Listing, PickupToken } from "@/types/domain";
 
 const DEFAULT_TTL_MINUTES = Number(process.env.PICKUP_TOKEN_TTL_MINUTES || 30);
@@ -13,14 +16,39 @@ export interface IssuedQrResult {
   claim_id: string;
   qr_payload: string;
   expires_at: string;
-  is_demo_credential: true;
+  is_demo_credential: boolean;
   note: string;
 }
 
-export function issuePickupToken(
+export async function issuePickupToken(
   claimer: DemoAccount,
   claimId: string
-): IssuedQrResult {
+): Promise<IssuedQrResult> {
+  const rawToken = crypto.randomBytes(32).toString("base64url");
+  const tokenHash = hashToken(rawToken);
+  const requestedExpIso = new Date(
+    Date.now() + DEFAULT_TTL_MINUTES * 60 * 1000
+  ).toISOString();
+
+  if (!claimer.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("issue_pickup_token", {
+      p_claim: claimId,
+      p_token_hash: tokenHash,
+      p_expires_at: requestedExpIso,
+    });
+    if (error || !data) {
+      mapSupabaseError(error, "Could not issue pickup credential.");
+    }
+    return {
+      claim_id: claimId,
+      qr_payload: `fh1.${claimId}.${rawToken}`,
+      expires_at: String(data.expires_at),
+      is_demo_credential: false,
+      note: "Single-use SHA-256 pickup credential stored in Supabase PostgreSQL.",
+    };
+  }
+
   return mutateStore((state) => {
     expireDueRecords(state);
     const claim = state.claims.find((c) => c.id === claimId);
@@ -62,7 +90,6 @@ export function issuePickupToken(
     }
 
     const nowIso = new Date(nowMs).toISOString();
-    // Revoke any prior live token for this claim
     for (const existing of state.pickup_tokens) {
       if (
         existing.claim_id === claim.id &&
@@ -73,8 +100,6 @@ export function issuePickupToken(
       }
     }
 
-    const rawToken = crypto.randomBytes(32).toString("base64url");
-    const tokenHash = hashToken(rawToken);
     const ttlMs = DEFAULT_TTL_MINUTES * 60 * 1000;
     const expiresAtMs = Math.min(nowMs + ttlMs, deadlineMs);
     const expiresAtIso = new Date(expiresAtMs).toISOString();
@@ -112,14 +137,14 @@ export function issuePickupToken(
 
 export interface VerifyPickupResult {
   claim: Claim;
-  listing: Listing;
+  listing: Pick<Listing, "id" | "food_name" | "unit">;
   message: string;
 }
 
-export function verifyPickupCode(
+export async function verifyPickupCode(
   donor: DemoAccount,
   rawCode: string
-): VerifyPickupResult {
+): Promise<VerifyPickupResult> {
   const trimmed = rawCode.trim();
   const parts = trimmed.split(".");
   if (parts.length !== 3 || parts[0] !== "fh1" || !parts[1] || !parts[2]) {
@@ -131,6 +156,46 @@ export function verifyPickupCode(
   }
   const [, claimId, rawToken] = parts;
   const incomingHash = hashToken(rawToken);
+
+  if (!donor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("verify_pickup", {
+      p_claim: claimId,
+      p_token_hash: incomingHash,
+    });
+    if (error || !data) {
+      mapSupabaseError(error, "Could not verify pickup code.");
+    }
+
+    const { data: listingRow } = await supabase
+      .from("listings")
+      .select("id, food_name, unit")
+      .eq("id", data.listing_id)
+      .single();
+
+    return {
+      claim: {
+        id: String(data.id),
+        listing_id: String(data.listing_id),
+        claimer_id: String(data.claimer_id),
+        claimer_name: "Verified Claimer",
+        claimer_organisation: "",
+        quantity: Number(data.quantity),
+        status: String(data.status) as Claim["status"],
+        handover_confirmed_at: data.handover_confirmed_at ?? null,
+        receipt_confirmed_at: data.receipt_confirmed_at ?? null,
+        created_at: String(data.created_at),
+        updated_at: String(data.updated_at),
+      },
+      listing: {
+        id: String(listingRow?.id ?? data.listing_id),
+        food_name: String(listingRow?.food_name ?? "Surplus Food"),
+        unit: String(listingRow?.unit ?? "portions"),
+      },
+      message:
+        "Code verified and single-use token consumed. Check the claimer details, hand over the food, and click Confirm Handover.",
+    };
+  }
 
   return mutateStore((state) => {
     expireDueRecords(state);
@@ -233,7 +298,6 @@ export function verifyPickupCode(
       );
     }
 
-    // Consume token atomically and move to pickup_pending (handover still required)
     tokenRecord.used_at = nowIso;
     claim.status = "pickup_pending";
     claim.updated_at = nowIso;
@@ -250,17 +314,44 @@ export function verifyPickupCode(
 
     return {
       claim,
-      listing,
+      listing: {
+        id: listing.id,
+        food_name: listing.food_name,
+        unit: listing.unit,
+      },
       message:
         "Code verified and single-use token consumed. Check the claimer details, hand over the food, and click Confirm Handover.",
     };
   });
 }
 
-export function confirmClaimParticipant(
+export async function confirmClaimParticipant(
   actor: DemoAccount,
   claimId: string
-): Claim {
+): Promise<Claim> {
+  if (!actor.is_demo && getIntegrationConfigStatus().supabase_configured) {
+    const supabase = await createSupabaseServerClient();
+    const { data, error } = await supabase.rpc("confirm_claim", {
+      p_claim: claimId,
+    });
+    if (error || !data) {
+      mapSupabaseError(error, "Could not confirm pickup.");
+    }
+    return {
+      id: String(data.id),
+      listing_id: String(data.listing_id),
+      claimer_id: String(data.claimer_id),
+      claimer_name: actor.role === "claimer" ? actor.name : "Claimer",
+      claimer_organisation: "",
+      quantity: Number(data.quantity),
+      status: String(data.status) as Claim["status"],
+      handover_confirmed_at: data.handover_confirmed_at ?? null,
+      receipt_confirmed_at: data.receipt_confirmed_at ?? null,
+      created_at: String(data.created_at),
+      updated_at: String(data.updated_at),
+    };
+  }
+
   return mutateStore((state) => {
     expireDueRecords(state);
     const claim = state.claims.find((c) => c.id === claimId);

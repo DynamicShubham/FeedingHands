@@ -3,6 +3,7 @@
 import React from "react";
 import { AlertCircle, ArrowRight } from "lucide-react";
 import { useDemoSession } from "@/components/DemoSessionProvider";
+import { ClayButton, ClayCard } from "@/components/ui/Clay";
 
 export function RoleGuardBanner({
   requiredRole,
@@ -13,35 +14,37 @@ export function RoleGuardBanner({
   const matching = accounts.filter((a) => a.role === requiredRole);
 
   return (
-    <div className="mx-auto max-w-xl rounded-xl border border-amber-300 bg-amber-50 p-6 shadow-sm">
+    <ClayCard className="mx-auto max-w-xl border border-amber-200 bg-white">
       <div className="flex items-start gap-3">
-        <AlertCircle className="mt-0.5 h-5 w-5 shrink-0 text-[#B45309]" />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-[#B45309]">
+          <AlertCircle className="h-5 w-5" />
+        </span>
         <div className="space-y-3">
-          <h2 className="text-lg font-bold text-[#1C1917]">
+          <h2 className="text-lg font-extrabold text-[#141B29]">
             {requiredRole === "donor"
               ? "Demo Donor Access Required"
               : "Demo Claimer Access Required"}
           </h2>
-          <p className="text-sm text-[#57534E]">
+          <p className="text-sm text-[#475569]">
             {account
               ? `You are currently browsing as ${account.name} (${account.role}). Switch to a simulated ${requiredRole} account to use this screen.`
               : `Choose a simulated ${requiredRole} account below to continue in Demo Mode.`}
           </p>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2.5">
             {matching.map((acc) => (
-              <button
+              <ClayButton
                 key={acc.id}
                 type="button"
+                variant="primary"
                 onClick={() => void switchAccount(acc.id)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D]"
               >
                 Switch to {acc.name}
                 <ArrowRight className="h-4 w-4" />
-              </button>
+              </ClayButton>
             ))}
           </div>
         </div>
       </div>
-    </div>
+    </ClayCard>
   );
 }

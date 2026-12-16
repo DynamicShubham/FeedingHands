@@ -4,6 +4,7 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, ShieldCheck, UserCheck } from "lucide-react";
 import { useDemoSession } from "@/components/DemoSessionProvider";
 import { DemoBadge } from "@/components/StatusBadges";
+import { ClayBanner, ClayButton, ClayCard } from "@/components/ui/Clay";
 import type { VerificationRequest } from "@/types/domain";
 
 export default function ProfilePage() {
@@ -12,9 +13,9 @@ export default function ProfilePage() {
   const [org, setOrg] = useState("");
   const [phone, setPhone] = useState("");
   const [verifications, setVerifications] = useState<VerificationRequest[]>([]);
-  const [verifType, setVerifType] = useState<"organisation" | "student" | "ngo">(
-    "organisation"
-  );
+  const [verifType, setVerifType] = useState<
+    "organisation" | "student" | "ngo"
+  >("organisation");
   const [verifNotes, setVerifNotes] = useState("");
   const [saving, setSaving] = useState(false);
   const [submittingVerif, setSubmittingVerif] = useState(false);
@@ -96,7 +97,7 @@ export default function ProfilePage() {
 
   if (sessionLoading) {
     return (
-      <div className="py-12 text-center text-sm text-[#57534E]">
+      <div className="py-12 text-center text-sm text-[#475569]">
         Loading profile...
       </div>
     );
@@ -104,180 +105,171 @@ export default function ProfilePage() {
 
   if (!account) {
     return (
-      <div className="mx-auto max-w-lg rounded-xl border border-stone-200 bg-white p-6 text-center text-sm text-[#57534E]">
+      <ClayCard className="mx-auto max-w-lg text-center text-sm text-[#475569]">
         Sign in or choose a Demo account from the top bar to view your profile.
-      </div>
+      </ClayCard>
     );
   }
 
+  const inputCls =
+    "w-full rounded-xl border border-[#DBE3F4] bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none";
+
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-12">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <h1 className="text-2xl font-bold text-[#1C1917]">Profile & Trust</h1>
-          <p className="text-sm text-[#57534E]">
-            Manage your contact information. Role and verification status are
-            read-only.
-          </p>
-        </div>
-        <DemoBadge label={account.badge_label} />
-      </div>
+      <ClayBanner
+        eyebrow="Account Settings"
+        badge={<DemoBadge label={account.badge_label} />}
+        title="Profile & Trust"
+        subtitle="Manage your contact information. Role and verification status are read-only."
+      />
 
       {message && (
-        <div
-          className={`rounded-xl border px-4 py-3 text-sm font-medium ${
+        <ClayCard
+          className={`border px-4 py-3 text-sm font-bold ${
             message.tone === "success"
               ? "border-emerald-300 bg-emerald-50 text-[#166534]"
               : "border-red-300 bg-red-50 text-[#B91C1C]"
           }`}
         >
           {message.text}
-        </div>
+        </ClayCard>
       )}
 
-      {/* Read-only Role & Verification Status */}
-      <div className="grid gap-4 rounded-xl border border-[#D6D3D1] bg-white p-5 sm:grid-cols-2">
-        <div>
-          <p className="text-xs font-medium text-[#57534E]">Account Role</p>
-          <p className="mt-1 flex items-center gap-1.5 font-bold uppercase text-[#1C1917]">
-            <UserCheck className="h-4 w-4 text-[#166534]" />
+      <div className="grid gap-4 sm:grid-cols-2">
+        <ClayCard className="p-5">
+          <p className="text-xs font-bold text-[#475569]">Account Role</p>
+          <p className="mt-1 flex items-center gap-1.5 font-extrabold uppercase text-[#141B29]">
+            <UserCheck className="h-4 w-4 text-[#3B1AF5]" />
             {account.role}
           </p>
-        </div>
-        <div>
-          <p className="text-xs font-medium text-[#57534E]">
-            Verification Level
-          </p>
-          <p className="mt-1 flex items-center gap-1.5 font-bold text-[#166534]">
+        </ClayCard>
+        <ClayCard className="p-5">
+          <p className="text-xs font-bold text-[#475569]">Verification Level</p>
+          <p className="mt-1 flex items-center gap-1.5 font-extrabold text-[#166534]">
             <ShieldCheck className="h-4 w-4" />
             {account.verification_status}
           </p>
-        </div>
+        </ClayCard>
       </div>
 
-      {/* Editable Contact Details */}
-      <form
-        onSubmit={handleSave}
-        className="rounded-xl border border-[#D6D3D1] bg-white p-5 shadow-sm space-y-4"
-      >
-        <h2 className="text-lg font-bold text-[#1C1917]">Contact Details</h2>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-            Display Name *
-          </label>
-          <input
-            type="text"
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            className="w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-[#1C1917] focus:border-[#166534] focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-            Organisation / Canteen / NGO Name
-          </label>
-          <input
-            type="text"
-            value={org}
-            onChange={(e) => setOrg(e.target.value)}
-            className="w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-[#1C1917] focus:border-[#166534] focus:outline-none"
-          />
-        </div>
-        <div>
-          <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-            Contact Phone
-          </label>
-          <input
-            type="text"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            placeholder="+91 ..."
-            className="w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-[#1C1917] focus:border-[#166534] focus:outline-none"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#166534] px-5 py-2 text-sm font-semibold text-white hover:bg-[#14532D] disabled:opacity-50"
-        >
-          <CheckCircle2 className="h-4 w-4" />
-          {saving ? "Saving..." : "Save Profile"}
-        </button>
+      <form onSubmit={handleSave}>
+        <ClayCard className="space-y-4">
+          <h2 className="text-lg font-extrabold text-[#141B29]">
+            Contact Details
+          </h2>
+          <div>
+            <label className="mb-1 block text-sm font-bold text-[#141B29]">
+              Display Name *
+            </label>
+            <input
+              type="text"
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-bold text-[#141B29]">
+              Organisation / Canteen / NGO Name
+            </label>
+            <input
+              type="text"
+              value={org}
+              onChange={(e) => setOrg(e.target.value)}
+              className={inputCls}
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-sm font-bold text-[#141B29]">
+              Contact Phone
+            </label>
+            <input
+              type="text"
+              value={phone}
+              onChange={(e) => setPhone(e.target.value)}
+              placeholder="+91 ..."
+              className={inputCls}
+            />
+          </div>
+          <ClayButton type="submit" variant="primary" disabled={saving}>
+            <CheckCircle2 className="h-4 w-4" />
+            {saving ? "Saving..." : "Save Profile"}
+          </ClayButton>
+        </ClayCard>
       </form>
 
-      {/* Request Organisation Verification */}
       {(account.role === "donor" || account.role === "claimer") && (
-        <form
-          onSubmit={handleRequestVerification}
-          className="rounded-xl border border-[#D6D3D1] bg-white p-5 shadow-sm space-y-4"
-        >
-          <h2 className="text-lg font-bold text-[#1C1917]">
-            Organisation / Student Verification Review
-          </h2>
-          <p className="text-xs text-[#57534E]">
-            Submit organisation details for manual admin review (no identity
-            documents are uploaded in the MVP).
-          </p>
+        <form onSubmit={handleRequestVerification}>
+          <ClayCard className="space-y-4">
+            <h2 className="text-lg font-extrabold text-[#141B29]">
+              Organisation / Student Verification Review
+            </h2>
+            <p className="text-xs text-[#475569]">
+              Submit organisation details for manual admin review (no identity
+              documents are uploaded in the MVP).
+            </p>
 
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                Verification Type
-              </label>
-              <select
-                value={verifType}
-                onChange={(e) =>
-                  setVerifType(
-                    e.target.value as "organisation" | "student" | "ngo"
-                  )
-                }
-                className="w-full rounded-lg border border-[#D6D3D1] bg-white px-3 py-2 text-sm"
-              >
-                <option value="organisation">Canteen / Restaurant</option>
-                <option value="ngo">Registered NGO</option>
-                <option value="student">Student / Campus Group</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                Reference Note
-              </label>
-              <input
-                type="text"
-                value={verifNotes}
-                onChange={(e) => setVerifNotes(e.target.value)}
-                placeholder="Campus building or registration ref"
-                className="w-full rounded-lg border border-[#D6D3D1] px-3 py-2 text-sm"
-              />
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            disabled={submittingVerif}
-            className="inline-flex min-h-[44px] items-center rounded-lg border border-[#166534] px-4 py-2 text-sm font-semibold text-[#166534] hover:bg-emerald-50 disabled:opacity-50"
-          >
-            {submittingVerif ? "Submitting..." : "Request Admin Review"}
-          </button>
-
-          {verifications.length > 0 && (
-            <ul className="divide-y divide-stone-100 border-t border-stone-100 pt-3 text-sm">
-              {verifications.map((v) => (
-                <li
-                  key={v.id}
-                  className="flex items-center justify-between py-2"
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                  Verification Type
+                </label>
+                <select
+                  value={verifType}
+                  onChange={(e) =>
+                    setVerifType(
+                      e.target.value as "organisation" | "student" | "ngo"
+                    )
+                  }
+                  className={inputCls}
                 >
-                  <span>
-                    <strong>{v.verification_type}</strong> — {v.status}
-                  </span>
-                  {v.note && (
-                    <span className="text-xs text-[#57534E]">{v.note}</span>
-                  )}
-                </li>
-              ))}
-            </ul>
-          )}
+                  <option value="organisation">Canteen / Restaurant</option>
+                  <option value="ngo">Registered NGO</option>
+                  <option value="student">Student / Campus Group</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                  Reference Note
+                </label>
+                <input
+                  type="text"
+                  value={verifNotes}
+                  onChange={(e) => setVerifNotes(e.target.value)}
+                  placeholder="Campus building or registration ref"
+                  className={inputCls}
+                />
+              </div>
+            </div>
+
+            <ClayButton
+              type="submit"
+              variant="secondary"
+              disabled={submittingVerif}
+              className="border border-[#DBE3F4]"
+            >
+              {submittingVerif ? "Submitting..." : "Request Admin Review"}
+            </ClayButton>
+
+            {verifications.length > 0 && (
+              <ul className="divide-y divide-[#EEF3FF] border-t border-[#EEF3FF] pt-3 text-sm">
+                {verifications.map((v) => (
+                  <li
+                    key={v.id}
+                    className="flex items-center justify-between py-2"
+                  >
+                    <span>
+                      <strong>{v.verification_type}</strong> — {v.status}
+                    </span>
+                    {v.note && (
+                      <span className="text-xs text-[#475569]">{v.note}</span>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </ClayCard>
         </form>
       )}
     </div>

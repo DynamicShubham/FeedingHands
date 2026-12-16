@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { useDemoSession } from "@/components/DemoSessionProvider";
 import { RoleGuardBanner } from "@/components/RoleGuardBanner";
+import { ClayBanner, ClayButton, ClayCard } from "@/components/ui/Clay";
 import { toLocalDateTimeInputValue } from "@/lib/format";
 import type { AllergenStatus, FoodType, Listing } from "@/types/domain";
 
@@ -71,7 +72,6 @@ export default function CreateDonationPage() {
   const [extracting, setExtracting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Step 2: Saved listing awaiting location confirmation & publish
   const [savedListing, setSavedListing] = useState<Listing | null>(null);
   const [locAddress, setLocAddress] = useState("");
   const [locResolution, setLocResolution] = useState<{
@@ -313,7 +313,7 @@ export default function CreateDonationPage() {
 
   if (sessionLoading) {
     return (
-      <div className="py-12 text-center text-sm text-[#57534E]">
+      <div className="py-12 text-center text-sm text-[#475569]">
         Loading demo session...
       </div>
     );
@@ -325,39 +325,37 @@ export default function CreateDonationPage() {
 
   const aiOutline = (field: string) =>
     aiSuggestedFields.has(field)
-      ? "border-[#1D4ED8] ring-1 ring-[#1D4ED8]/30"
-      : "border-[#D6D3D1]";
+      ? "border-[#3B1AF5] ring-2 ring-[#3B1AF5]/20"
+      : "border-[#DBE3F4]";
+
+  const inputCls =
+    "w-full rounded-xl border border-[#DBE3F4] bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none";
 
   return (
     <div className="mx-auto max-w-3xl space-y-6 pb-14">
       <div className="flex items-center justify-between gap-4">
         <Link
           href="/donor"
-          className="inline-flex items-center gap-1.5 text-sm font-medium text-[#57534E] hover:text-[#1C1917]"
+          className="inline-flex items-center gap-1.5 text-sm font-bold text-[#475569] hover:text-[#3B1AF5]"
         >
           <ArrowLeft className="h-4 w-4" />
           Back to Donor Dashboard
         </Link>
-        <span className="text-xs font-medium text-[#57534E]">
-          Posting as <strong>{account.name}</strong>
+        <span className="text-xs font-bold text-[#475569]">
+          Posting as <strong className="text-[#141B29]">{account.name}</strong>
         </span>
       </div>
 
-      <div>
-        <h1 className="text-2xl font-bold text-[#1C1917] sm:text-3xl">
-          Create Surplus Food Donation
-        </h1>
-        <p className="mt-1 text-sm text-[#57534E]">
-          Describe your food in plain language or fill the structured form
-          manually. Nothing is published until you review details and confirm
-          the pickup location.
-        </p>
-      </div>
+      <ClayBanner
+        eyebrow="Step-by-Step Publish"
+        title="Create Surplus Food Donation"
+        subtitle="Describe food in plain language or enter manually. Nothing publishes until you confirm food details and pickup location."
+      />
 
       {errorMsg && (
         <div
           role="alert"
-          className="flex items-start gap-2 rounded-xl border border-red-300 bg-red-50 p-4 text-sm font-medium text-[#B91C1C]"
+          className="fh-clay-card flex items-start gap-2 border border-red-300 bg-red-50 p-4 text-sm font-bold text-[#B91C1C]"
         >
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{errorMsg}</span>
@@ -366,25 +364,26 @@ export default function CreateDonationPage() {
 
       {!savedListing ? (
         <>
-          {/* Natural Language Input */}
-          <section className="rounded-xl border border-[#D6D3D1] bg-white p-5 shadow-sm space-y-4">
+          <ClayCard className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <label
                 htmlFor="natural-donation-text"
-                className="text-sm font-semibold text-[#1C1917]"
+                className="text-sm font-extrabold text-[#141B29]"
               >
                 1. Describe the surplus food
               </label>
               <span
-                className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
+                className={`rounded-full px-3 py-0.5 text-xs font-bold ${
                   integrations.ai_configured || integrations.openai_configured
-                    ? "bg-blue-50 text-[#1D4ED8]"
-                    : "bg-stone-100 text-[#57534E]"
+                    ? "bg-[#E0E7FF] text-[#3B1AF5]"
+                    : "bg-slate-100 text-[#475569]"
                 }`}
               >
                 {integrations.ai_configured || integrations.openai_configured
-                  ? `AI Structured Extraction Ready (${
-                      integrations.ai_provider === "xai_grok"
+                  ? `AI Extraction Ready (${
+                      integrations.ai_provider === "groq"
+                        ? "Groq"
+                        : integrations.ai_provider === "xai_grok"
                         ? "xAI Grok"
                         : "OpenAI"
                     })`
@@ -398,33 +397,34 @@ export default function CreateDonationPage() {
               value={naturalText}
               onChange={(e) => setNaturalText(e.target.value)}
               placeholder='e.g. "40 vegetarian thalis at KES College canteen, available for collection before 4 PM."'
-              className="w-full rounded-lg border border-[#D6D3D1] bg-[#FAFAF7] p-3 text-[#1C1917] focus:border-[#166534] focus:outline-none"
+              className={inputCls}
             />
 
             <div className="flex flex-wrap items-center gap-3">
-              <button
+              <ClayButton
                 type="button"
+                variant="primary"
                 disabled={extracting || naturalText.trim().length < 3}
                 onClick={() => void handleExtractWithAi()}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-[#166534] px-4 py-2 text-sm font-semibold text-white hover:bg-[#14532D] disabled:opacity-50"
               >
                 <Sparkles className="h-4 w-4" />
                 {extracting ? "Extracting..." : "Extract Details with AI"}
-              </button>
+              </ClayButton>
 
-              <button
+              <ClayButton
                 type="button"
+                variant="secondary"
                 onClick={() => setFormOpen(true)}
-                className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-[#D6D3D1] bg-white px-4 py-2 text-sm font-semibold text-[#1C1917] hover:bg-stone-50"
+                className="border border-[#DBE3F4]"
               >
                 <Edit3 className="h-4 w-4" />
                 Enter Manually
-              </button>
+              </ClayButton>
 
               <button
                 type="button"
                 onClick={applySampleManualTemplate}
-                className="text-xs font-semibold text-[#166534] hover:underline"
+                className="text-xs font-bold text-[#3B1AF5] hover:underline"
               >
                 Fill sample thali form (non-AI helper)
               </button>
@@ -432,10 +432,10 @@ export default function CreateDonationPage() {
 
             {aiMessage && (
               <div
-                className={`flex items-start gap-2 rounded-lg border p-3 text-sm ${
+                className={`flex items-start gap-2 rounded-xl border p-3 text-sm font-medium ${
                   aiMessage.tone === "warning"
-                    ? "border-amber-300 bg-amber-50 text-[#B45309]"
-                    : "border-blue-200 bg-blue-50 text-[#1D4ED8]"
+                    ? "border-amber-200 bg-amber-50 text-[#B45309]"
+                    : "border-indigo-200 bg-[#EEF3FF] text-[#3B1AF5]"
                 }`}
               >
                 <Info className="mt-0.5 h-4 w-4 shrink-0" />
@@ -444,8 +444,8 @@ export default function CreateDonationPage() {
             )}
 
             {clarifications.length > 0 && (
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-[#B45309]">
-                <p className="font-semibold">Please clarify before publishing:</p>
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-[#B45309]">
+                <p className="font-bold">Please clarify before publishing:</p>
                 <ul className="mt-1 list-disc pl-5">
                   {clarifications.map((q) => (
                     <li key={q}>{q}</li>
@@ -453,270 +453,271 @@ export default function CreateDonationPage() {
                 </ul>
               </div>
             )}
-          </section>
+          </ClayCard>
 
-          {/* Editable Preview Form */}
           {formOpen && (
-            <form
-              onSubmit={handleSaveAndProceed}
-              className="rounded-xl border border-[#D6D3D1] bg-white p-5 shadow-sm space-y-5"
-            >
-              <div className="border-b border-stone-100 pb-3">
-                <h2 className="text-lg font-bold text-[#1C1917]">
-                  2. Editable Preview & Food Safety Details
-                </h2>
-                <p className="text-xs text-[#57534E]">
-                  Feeding Hand never invents expiry times or allergens. Verify
-                  each field carefully.
-                </p>
-              </div>
-
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Food Name *
-                  </label>
-                  <input
-                    required
-                    type="text"
-                    value={form.food_name}
-                    onChange={(e) => {
-                      setForm({ ...form, food_name: e.target.value });
-                      setDonorConfirmed(false);
-                    }}
-                    placeholder="e.g. Vegetarian Thalis"
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "food_name"
-                    )}`}
-                  />
+            <form onSubmit={handleSaveAndProceed}>
+              <ClayCard className="space-y-5">
+                <div className="border-b border-[#EEF3FF] pb-3">
+                  <h2 className="text-lg font-extrabold text-[#141B29]">
+                    2. Editable Preview & Food Safety Details
+                  </h2>
+                  <p className="text-xs text-[#475569]">
+                    Feeding Hand never invents expiry times or allergens. Verify
+                    each field carefully.
+                  </p>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Quantity *
-                  </label>
-                  <input
-                    required
-                    type="number"
-                    min={1}
-                    max={10000}
-                    value={form.total_quantity}
-                    onChange={(e) => {
-                      setForm({ ...form, total_quantity: e.target.value });
-                      setDonorConfirmed(false);
-                    }}
-                    placeholder="40"
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "total_quantity"
-                    )}`}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Unit *
-                  </label>
-                  <input
-                    required
-                    type="text"
-                    value={form.unit}
-                    onChange={(e) => {
-                      setForm({ ...form, unit: e.target.value });
-                      setDonorConfirmed(false);
-                    }}
-                    placeholder="portions, thalis, boxes, kg"
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "unit"
-                    )}`}
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Food Category *
-                  </label>
-                  <select
-                    value={form.food_type}
-                    onChange={(e) => {
-                      setForm({
-                        ...form,
-                        food_type: e.target.value as FoodType,
-                      });
-                      setDonorConfirmed(false);
-                    }}
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "food_type"
-                    )}`}
-                  >
-                    <option value="vegetarian">Vegetarian</option>
-                    <option value="vegan">Vegan</option>
-                    <option value="non_vegetarian">Non-Vegetarian</option>
-                    <option value="unknown">Unknown / Unspecified</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Allergen Information *
-                  </label>
-                  <select
-                    value={form.allergen_status}
-                    onChange={(e) => {
-                      setForm({
-                        ...form,
-                        allergen_status: e.target.value as AllergenStatus,
-                      });
-                      setDonorConfirmed(false);
-                    }}
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "allergen_status"
-                    )}`}
-                  >
-                    <option value="unknown">
-                      Unknown (Allergens not confirmed)
-                    </option>
-                    <option value="known">Known allergens present</option>
-                    <option value="confirmed_none">
-                      Confirmed: No common allergens
-                    </option>
-                  </select>
-                </div>
-
-                {form.allergen_status === "known" && (
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="sm:col-span-2">
-                    <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                      List Allergens (comma-separated) *
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Food Name *
                     </label>
                     <input
                       required
                       type="text"
-                      value={form.allergens_text}
+                      value={form.food_name}
                       onChange={(e) => {
-                        setForm({ ...form, allergens_text: e.target.value });
+                        setForm({ ...form, food_name: e.target.value });
                         setDonorConfirmed(false);
                       }}
-                      placeholder="e.g. dairy, peanuts, gluten"
-                      className="w-full rounded-lg border border-[#D6D3D1] bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none"
+                      placeholder="e.g. Vegetarian Thalis"
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "food_name"
+                      )}`}
                     />
                   </div>
-                )}
 
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Pickup Address / Location Description *
-                  </label>
-                  <input
-                    required
-                    type="text"
-                    value={form.pickup_address}
-                    onChange={(e) => {
-                      setForm({ ...form, pickup_address: e.target.value });
-                      setDonorConfirmed(false);
-                    }}
-                    placeholder="e.g. KES College Canteen, Ground Floor Counter"
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "pickup_address"
-                    )}`}
-                  />
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Quantity *
+                    </label>
+                    <input
+                      required
+                      type="number"
+                      min={1}
+                      max={10000}
+                      value={form.total_quantity}
+                      onChange={(e) => {
+                        setForm({ ...form, total_quantity: e.target.value });
+                        setDonorConfirmed(false);
+                      }}
+                      placeholder="40"
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "total_quantity"
+                      )}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Unit *
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={form.unit}
+                      onChange={(e) => {
+                        setForm({ ...form, unit: e.target.value });
+                        setDonorConfirmed(false);
+                      }}
+                      placeholder="portions, thalis, boxes, kg"
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "unit"
+                      )}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Food Category *
+                    </label>
+                    <select
+                      value={form.food_type}
+                      onChange={(e) => {
+                        setForm({
+                          ...form,
+                          food_type: e.target.value as FoodType,
+                        });
+                        setDonorConfirmed(false);
+                      }}
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "food_type"
+                      )}`}
+                    >
+                      <option value="vegetarian">Vegetarian</option>
+                      <option value="vegan">Vegan</option>
+                      <option value="non_vegetarian">Non-Vegetarian</option>
+                      <option value="unknown">Unknown / Unspecified</option>
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Allergen Information *
+                    </label>
+                    <select
+                      value={form.allergen_status}
+                      onChange={(e) => {
+                        setForm({
+                          ...form,
+                          allergen_status: e.target.value as AllergenStatus,
+                        });
+                        setDonorConfirmed(false);
+                      }}
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "allergen_status"
+                      )}`}
+                    >
+                      <option value="unknown">
+                        Unknown (Allergens not confirmed)
+                      </option>
+                      <option value="known">Known allergens present</option>
+                      <option value="confirmed_none">
+                        Confirmed: No common allergens
+                      </option>
+                    </select>
+                  </div>
+
+                  {form.allergen_status === "known" && (
+                    <div className="sm:col-span-2">
+                      <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                        List Allergens (comma-separated) *
+                      </label>
+                      <input
+                        required
+                        type="text"
+                        value={form.allergens_text}
+                        onChange={(e) => {
+                          setForm({ ...form, allergens_text: e.target.value });
+                          setDonorConfirmed(false);
+                        }}
+                        placeholder="e.g. dairy, peanuts, gluten"
+                        className={inputCls}
+                      />
+                    </div>
+                  )}
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Pickup Address / Location Description *
+                    </label>
+                    <input
+                      required
+                      type="text"
+                      value={form.pickup_address}
+                      onChange={(e) => {
+                        setForm({ ...form, pickup_address: e.target.value });
+                        setDonorConfirmed(false);
+                      }}
+                      placeholder="e.g. KES College Canteen, Ground Floor Counter"
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "pickup_address"
+                      )}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Collection Deadline *
+                    </label>
+                    <input
+                      required
+                      type="datetime-local"
+                      value={form.collection_deadline}
+                      onChange={(e) => {
+                        setForm({
+                          ...form,
+                          collection_deadline: e.target.value,
+                        });
+                        setDonorConfirmed(false);
+                      }}
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "collection_deadline"
+                      )}`}
+                    />
+                  </div>
+
+                  <div>
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Food Expiry (optional, if known)
+                    </label>
+                    <input
+                      type="datetime-local"
+                      value={form.food_expiry}
+                      onChange={(e) => {
+                        setForm({ ...form, food_expiry: e.target.value });
+                        setDonorConfirmed(false);
+                      }}
+                      className={`w-full rounded-xl border bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none ${aiOutline(
+                        "food_expiry"
+                      )}`}
+                    />
+                    <p className="mt-1 text-xs text-[#475569]">
+                      Leave blank if not supplied — never guessed.
+                    </p>
+                  </div>
+
+                  <div className="sm:col-span-2">
+                    <label className="mb-1 block text-sm font-bold text-[#141B29]">
+                      Pickup Notes (optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={form.notes}
+                      onChange={(e) =>
+                        setForm({ ...form, notes: e.target.value })
+                      }
+                      placeholder="Packaging details or gate instructions"
+                      className={inputCls}
+                    />
+                  </div>
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Collection Deadline *
+                <div className="rounded-2xl border border-[#DBE3F4] bg-[#F4F6FF] p-4">
+                  <label className="flex cursor-pointer items-start gap-3">
+                    <input
+                      type="checkbox"
+                      checked={donorConfirmed}
+                      onChange={(e) => setDonorConfirmed(e.target.checked)}
+                      className="mt-1 h-4 w-4 rounded border-[#DBE3F4] text-[#3B1AF5] focus:ring-[#3B1AF5]"
+                    />
+                    <span className="text-sm text-[#141B29]">
+                      <strong>Explicit Donor Confirmation:</strong> I have
+                      reviewed the food name, quantity, category, allergens, and
+                      deadlines above and confirm they are accurate.
+                    </span>
                   </label>
-                  <input
-                    required
-                    type="datetime-local"
-                    value={form.collection_deadline}
-                    onChange={(e) => {
-                      setForm({ ...form, collection_deadline: e.target.value });
-                      setDonorConfirmed(false);
-                    }}
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "collection_deadline"
-                    )}`}
-                  />
                 </div>
 
-                <div>
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Food Expiry (optional, if known)
-                  </label>
-                  <input
-                    type="datetime-local"
-                    value={form.food_expiry}
-                    onChange={(e) => {
-                      setForm({ ...form, food_expiry: e.target.value });
-                      setDonorConfirmed(false);
-                    }}
-                    className={`w-full rounded-lg border bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none ${aiOutline(
-                      "food_expiry"
-                    )}`}
-                  />
-                  <p className="mt-1 text-xs text-[#57534E]">
-                    Leave blank if not supplied — never guessed.
-                  </p>
+                <div className="flex justify-end">
+                  <ClayButton
+                    type="submit"
+                    variant="primary"
+                    disabled={savingDraft || !donorConfirmed}
+                  >
+                    {savingDraft
+                      ? "Saving Draft..."
+                      : "Save & Confirm Location →"}
+                  </ClayButton>
                 </div>
-
-                <div className="sm:col-span-2">
-                  <label className="mb-1 block text-sm font-medium text-[#1C1917]">
-                    Pickup Notes (optional)
-                  </label>
-                  <input
-                    type="text"
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                    placeholder="Packaging details or gate instructions"
-                    className="w-full rounded-lg border border-[#D6D3D1] bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none"
-                  />
-                </div>
-              </div>
-
-              {/* Explicit Donor Confirmation */}
-              <div className="rounded-xl border border-stone-200 bg-[#FAFAF7] p-4">
-                <label className="flex cursor-pointer items-start gap-3">
-                  <input
-                    type="checkbox"
-                    checked={donorConfirmed}
-                    onChange={(e) => setDonorConfirmed(e.target.checked)}
-                    className="mt-1 h-4 w-4 rounded border-[#D6D3D1] text-[#166534] focus:ring-[#166534]"
-                  />
-                  <span className="text-sm text-[#1C1917]">
-                    <strong>Explicit Donor Confirmation:</strong> I have
-                    reviewed the food name, quantity, category, allergens, and
-                    deadlines above and confirm they are accurate.
-                  </span>
-                </label>
-              </div>
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={savingDraft || !donorConfirmed}
-                  className="inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#166534] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#14532D] disabled:cursor-not-allowed disabled:opacity-50"
-                >
-                  {savingDraft
-                    ? "Saving Draft..."
-                    : "Save & Confirm Location →"}
-                </button>
-              </div>
+              </ClayCard>
             </form>
           )}
         </>
       ) : (
-        /* Step 3: Location Confirmation & Publish */
-        <section className="rounded-xl border border-[#D6D3D1] bg-white p-6 shadow-sm space-y-5">
-          <div className="flex items-start justify-between gap-2 border-b border-stone-100 pb-4">
+        <ClayCard className="space-y-5">
+          <div className="flex items-start justify-between gap-2 border-b border-[#EEF3FF] pb-4">
             <div>
-              <span className="text-xs font-semibold uppercase tracking-wide text-[#B45309]">
+              <span className="text-xs font-extrabold uppercase tracking-wide text-[#3B1AF5]">
                 Step 3 of 3 — Required Before Publishing
               </span>
-              <h2 className="mt-1 text-xl font-bold text-[#1C1917]">
+              <h2 className="mt-1 text-xl font-extrabold text-[#141B29]">
                 Confirm Pickup Location
               </h2>
             </div>
             {savedListing.location_confirmed_at && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#166534]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-[#166534]">
                 <CheckCircle2 className="h-3.5 w-3.5" />
                 Location Confirmed
               </span>
@@ -726,7 +727,7 @@ export default function CreateDonationPage() {
           <div className="space-y-3">
             <label
               htmlFor="confirm-loc-address"
-              className="block text-sm font-medium text-[#1C1917]"
+              className="block text-sm font-bold text-[#141B29]"
             >
               Pickup Address / Instructions
             </label>
@@ -736,36 +737,36 @@ export default function CreateDonationPage() {
                 type="text"
                 value={locAddress}
                 onChange={(e) => setLocAddress(e.target.value)}
-                className="min-w-[240px] flex-1 rounded-lg border border-[#D6D3D1] bg-white px-3 py-2.5 text-[#1C1917] focus:border-[#166534] focus:outline-none"
+                className="min-w-[240px] flex-1 rounded-xl border border-[#DBE3F4] bg-[#F4F6FF]/60 px-3.5 py-2.5 text-[#141B29] focus:border-[#3B1AF5] focus:bg-white focus:outline-none"
               />
-              <button
+              <ClayButton
                 type="button"
+                variant="secondary"
                 disabled={resolvingLoc || locAddress.trim().length < 3}
                 onClick={() => void runLocationResolve(locAddress)}
-                className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-[#D6D3D1] px-4 py-2 text-sm font-medium text-[#1C1917] hover:bg-stone-50"
+                className="border border-[#DBE3F4]"
               >
                 {resolvingLoc ? "Checking..." : "Check Address"}
-              </button>
+              </ClayButton>
             </div>
           </div>
 
-          {/* Honest Location Preview */}
-          <div className="rounded-xl border border-stone-200 bg-[#FAFAF7] p-4 space-y-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-[#1C1917]">
-              <MapPin className="h-4 w-4 text-[#166534]" />
+          <div className="rounded-2xl border border-[#DBE3F4] bg-[#F4F6FF] p-4 space-y-2">
+            <div className="flex items-center gap-2 text-sm font-extrabold text-[#141B29]">
+              <MapPin className="h-4 w-4 text-[#3B1AF5]" />
               <span>
                 {locResolution?.geocoded
                   ? "Geocoded Location Preview (Google Maps)"
                   : "Location Text Preview (No Geocoding — Google Maps Not Configured)"}
               </span>
             </div>
-            <p className="text-sm text-[#1C1917] font-medium">{locAddress}</p>
+            <p className="text-sm font-bold text-[#141B29]">{locAddress}</p>
             {locResolution && (
-              <p className="text-xs text-[#57534E]">{locResolution.message}</p>
+              <p className="text-xs text-[#475569]">{locResolution.message}</p>
             )}
             {locResolution?.latitude != null &&
               locResolution?.longitude != null && (
-                <p className="text-xs font-mono text-[#166534]">
+                <p className="text-xs font-mono text-[#3B1AF5]">
                   Coordinates: {locResolution.latitude.toFixed(5)},{" "}
                   {locResolution.longitude.toFixed(5)}
                 </p>
@@ -777,7 +778,7 @@ export default function CreateDonationPage() {
               type="button"
               disabled={confirmingLoc || locAddress.trim().length < 3}
               onClick={() => void handleConfirmLocation()}
-              className={`inline-flex min-h-[44px] items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold transition-colors ${
+              className={`inline-flex min-h-[44px] items-center gap-2 rounded-xl px-4 py-2 text-sm font-bold transition-colors ${
                 savedListing.location_confirmed_at
                   ? "border border-emerald-300 bg-emerald-50 text-[#166534]"
                   : "bg-[#B45309] text-white hover:bg-amber-800"
@@ -791,17 +792,17 @@ export default function CreateDonationPage() {
                 : "Confirm This Pickup Location"}
             </button>
 
-            <button
+            <ClayButton
               type="button"
+              variant="primary"
               disabled={!savedListing.location_confirmed_at || publishing}
               onClick={() => void handlePublish()}
-              className="inline-flex min-h-[48px] items-center gap-2 rounded-lg bg-[#166534] px-6 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-[#14532D] disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Send className="h-4 w-4" />
               {publishing ? "Publishing..." : "Publish Donation"}
-            </button>
+            </ClayButton>
           </div>
-        </section>
+        </ClayCard>
       )}
     </div>
   );

@@ -6,17 +6,20 @@ import {
   getDonorListings,
   getPublicFeed,
 } from "@/services/listings";
-import { requireDemoSession } from "@/services/session";
+import { getDemoSession, requireDemoSession } from "@/services/session";
 import type { FoodType } from "@/types/domain";
 
 export async function GET(req: Request) {
   try {
+    const session = await getDemoSession();
+    checkRateLimit(`listings:list:${session?.id || "anon"}`, 60);
     const { searchParams } = new URL(req.url);
     const mine = searchParams.get("mine") === "true";
 
     if (mine) {
       const donor = await requireDemoSession("donor");
-      return ok({ listings: getDonorListings(donor.id) });
+      const listings = await getDonorListings(donor);
+      return ok({ listings });
     }
 
     const foodTypeParam = searchParams.get("food_type") || "all";
@@ -38,21 +41,30 @@ export async function GET(req: Request) {
     const query = searchParams.get("q") || undefined;
     const limit = Number(searchParams.get("limit") || 20);
     const offset = Number(searchParams.get("cursor") || 0);
+    const clampedLimit = Math.min(
+      Math.max(Number.isFinite(limit) ? limit : 20, 1),
+      50
+    );
+    const safeOffset = Math.max(Number.isFinite(offset) ? offset : 0, 0);
 
-    const listings = getPublicFeed({
-      food_type,
-      only_available,
-      exclude_unknown_allergens,
-      exclude_allergen,
-      query,
-      limit: Number.isFinite(limit) ? limit : 20,
-      offset: Number.isFinite(offset) ? offset : 0,
-    });
+    const listings = await getPublicFeed(
+      {
+        food_type,
+        only_available,
+        exclude_unknown_allergens,
+        exclude_allergen,
+        query,
+        limit: clampedLimit,
+        offset: safeOffset,
+      },
+      session
+    );
     return ok({
       listings,
-      next_cursor: listings.length === Math.min(Math.max(limit || 20, 1), 50)
-        ? String((Number.isFinite(offset) ? offset : 0) + listings.length)
-        : null,
+      next_cursor:
+        listings.length === clampedLimit
+          ? String(safeOffset + listings.length)
+          : null,
     });
   } catch (err) {
     return fail(err);
@@ -74,7 +86,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const listing = createListing(donor, parsed.data);
+    const listing = await createListing(donor, parsed.data);
     return ok({ listing }, 201);
   } catch (err) {
     return fail(err);

@@ -6,7 +6,7 @@ import type { DemoAccount } from "@/types/domain";
 interface IntegrationsStatus {
   openai_configured: boolean;
   ai_configured?: boolean;
-  ai_provider?: "xai_grok" | "openai" | null;
+  ai_provider?: "groq" | "xai_grok" | "openai" | null;
   google_maps_configured: boolean;
   supabase_configured: boolean;
 }

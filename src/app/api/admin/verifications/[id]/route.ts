@@ -23,7 +23,7 @@ export async function PATCH(
       );
     }
 
-    const verification = reviewVerification(admin, id, parsed.data);
+    const verification = await reviewVerification(admin, id, parsed.data);
     return ok({ verification });
   } catch (err) {
     return fail(err);

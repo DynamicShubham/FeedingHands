@@ -1,22 +1,55 @@
 @import "tailwindcss";
 
 :root {
-  --fh-bg: #fafaf7;
+  /* Reference-inspired Claymorphism + Food Rescue Tokens */
+  --fh-frame: #3b1af5;
+  --fh-hero-canvas: #22d3f8;
+  --fh-hero-canvas-end: #1bc3eb;
+  --fh-bg: #f4f6ff;
   --fh-surface: #ffffff;
-  --fh-fg: #1c1917;
-  --fh-muted: #57534e;
-  --fh-border: #d6d3d1;
-  --fh-primary: #166534;
-  --fh-primary-hover: #14532d;
+  --fh-surface-tint: #eef3ff;
+  --fh-fg: #141b29;
+  --fh-muted: #475569;
+  --fh-border: #dbe3f4;
+
+  --fh-primary: #3b1af5;
+  --fh-primary-hover: #2d12c7;
+  --fh-primary-fg: #ffffff;
+
+  --fh-eco: #166534;
+  --fh-eco-soft: #dcfce7;
   --fh-accent: #b45309;
   --fh-danger: #b91c1c;
   --fh-info: #1d4ed8;
+
+  --fh-radius-shell: 28px;
+  --fh-radius-card: 22px;
+  --fh-radius-btn: 12px;
+
+  --fh-shadow-clay-card:
+    0 18px 36px -14px rgba(31, 41, 90, 0.16),
+    inset 0 2px 4px rgba(255, 255, 255, 0.92),
+    inset 0 -5px 10px rgba(59, 26, 245, 0.06);
+
+  --fh-shadow-clay-hero:
+    0 24px 48px -16px rgba(15, 10, 80, 0.38),
+    inset 0 3px 8px rgba(255, 255, 255, 0.45),
+    inset 0 -8px 16px rgba(14, 116, 144, 0.18);
+
+  --fh-shadow-clay-btn:
+    0 10px 22px -6px rgba(59, 26, 245, 0.45),
+    inset 0 2px 3px rgba(255, 255, 255, 0.28),
+    inset 0 -3px 6px rgba(15, 10, 70, 0.25);
+
+  --fh-shadow-clay-pill:
+    0 6px 14px -4px rgba(20, 27, 41, 0.14),
+    inset 0 2px 3px rgba(255, 255, 255, 0.95);
 }
 
 body {
   background-color: var(--fh-bg);
   color: var(--fh-fg);
-  font-family: "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -24,4 +57,58 @@ input,
 select,
 textarea {
   font-size: 16px;
+}
+
+*:focus-visible {
+  outline: 3px solid #141b29;
+  outline-offset: 2px;
+}
+
+.fh-clay-card {
+  background: var(--fh-surface);
+  border-radius: var(--fh-radius-card);
+  box-shadow: var(--fh-shadow-clay-card);
+}
+
+.fh-clay-hero {
+  background: linear-gradient(145deg, var(--fh-hero-canvas) 0%, var(--fh-hero-canvas-end) 100%);
+  border-radius: var(--fh-radius-shell);
+  box-shadow: var(--fh-shadow-clay-hero);
+}
+
+.fh-clay-btn-primary {
+  background-color: var(--fh-primary);
+  color: var(--fh-primary-fg);
+  border-radius: var(--fh-radius-btn);
+  box-shadow: var(--fh-shadow-clay-btn);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.fh-clay-btn-primary:hover:not(:disabled) {
+  background-color: var(--fh-primary-hover);
+  transform: translateY(-1px);
+}
+
+.fh-clay-btn-secondary {
+  background-color: #ffffff;
+  color: var(--fh-primary);
+  border-radius: var(--fh-radius-btn);
+  box-shadow: var(--fh-shadow-clay-pill);
+  transition: transform 150ms ease, background-color 150ms ease;
+}
+
+.fh-clay-btn-secondary:hover:not(:disabled) {
+  background-color: #f8faff;
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
