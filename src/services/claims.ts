@@ -1,0 +1,241 @@
+import crypto from "node:crypto";
+import { AppError } from "@/lib/errors";
+import { expireDueRecords, getStore, mutateStore } from "@/lib/store";
+import type { Claim, DemoAccount, Listing } from "@/types/domain";
+
+export interface EnrichedClaim extends Claim {
+  listing: Pick<
+    Listing,
+    | "id"
+    | "food_name"
+    | "unit"
+    | "food_type"
+    | "allergens"
+    | "allergen_status"
+    | "pickup_address"
+    | "area_label"
+    | "collection_deadline"
+    | "food_expiry"
+    | "donor_id"
+    | "donor_name"
+    | "donor_organisation"
+    | "status"
+    | "location_verification_mode"
+  >;
+  has_live_token: boolean;
+  live_token_expires_at: string | null;
+}
+
+export function reservePortions(
+  claimer: DemoAccount,
+  listingId: string,
+  quantity: number
+): Claim {
+  if (!Number.isInteger(quantity) || quantity <= 0) {
+    throw new AppError(
+      "VALIDATION_ERROR",
+      422,
+      "Requested quantity must be a positive whole number."
+    );
+  }
+
+  return mutateStore((state) => {
+    expireDueRecords(state);
+    const listing = state.listings.find((l) => l.id === listingId);
+    if (!listing) {
+      throw new AppError("NOT_FOUND", 404, "Donation listing not found.");
+    }
+
+    const nowMs = Date.now();
+    if (
+      listing.status !== "active" ||
+      Date.parse(listing.collection_deadline) <= nowMs ||
+      (listing.food_expiry && Date.parse(listing.food_expiry) <= nowMs)
+    ) {
+      throw new AppError(
+        "INVALID_STATE",
+        409,
+        "This donation listing is no longer open for reservations."
+      );
+    }
+
+    if (listing.available_quantity < quantity) {
+      throw new AppError(
+        "INSUFFICIENT_STOCK",
+        409,
+        listing.available_quantity === 0
+          ? "All portions have just been reserved."
+          : `Only ${listing.available_quantity} ${listing.unit} remaining.`,
+        { available_quantity: listing.available_quantity }
+      );
+    }
+
+    const now = new Date(nowMs).toISOString();
+    listing.available_quantity -= quantity;
+    if (listing.available_quantity === 0) {
+      listing.status = "full";
+    }
+    listing.updated_at = now;
+
+    const claim: Claim = {
+      id: `clm-${crypto.randomUUID().slice(0, 8)}`,
+      listing_id: listing.id,
+      claimer_id: claimer.id,
+      claimer_name: claimer.name,
+      claimer_organisation: claimer.organisation_name,
+      quantity,
+      status: "reserved",
+      handover_confirmed_at: null,
+      receipt_confirmed_at: null,
+      created_at: now,
+      updated_at: now,
+    };
+
+    state.claims.unshift(claim);
+    state.audit_logs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actor_id: claimer.id,
+      action: "claim.reserved",
+      entity_type: "claim",
+      entity_id: claim.id,
+      metadata: {
+        listing_id: listing.id,
+        quantity,
+        remaining: listing.available_quantity,
+      },
+      created_at: now,
+    });
+    return claim;
+  });
+}
+
+export function cancelClaim(claimer: DemoAccount, claimId: string): Claim {
+  return mutateStore((state) => {
+    expireDueRecords(state);
+    const claim = state.claims.find((c) => c.id === claimId);
+    if (!claim) {
+      throw new AppError("NOT_FOUND", 404, "Claim not found.");
+    }
+    if (claim.claimer_id !== claimer.id) {
+      throw new AppError(
+        "FORBIDDEN",
+        403,
+        "You can only cancel your own reservations."
+      );
+    }
+    if (claim.status === "cancelled") {
+      return claim;
+    }
+    if (claim.status !== "reserved") {
+      throw new AppError(
+        "INVALID_STATE",
+        409,
+        `Cannot cancel a claim in '${claim.status}' status.`
+      );
+    }
+
+    const nowMs = Date.now();
+    const now = new Date(nowMs).toISOString();
+    claim.status = "cancelled";
+    claim.updated_at = now;
+
+    for (const tok of state.pickup_tokens) {
+      if (tok.claim_id === claim.id && !tok.used_at && !tok.revoked_at) {
+        tok.revoked_at = now;
+      }
+    }
+
+    const listing = state.listings.find((l) => l.id === claim.listing_id);
+    if (listing && listing.status !== "cancelled" && listing.status !== "expired") {
+      listing.available_quantity = Math.min(
+        listing.total_quantity,
+        listing.available_quantity + claim.quantity
+      );
+      const stillValid =
+        Date.parse(listing.collection_deadline) > nowMs &&
+        (!listing.food_expiry || Date.parse(listing.food_expiry) > nowMs);
+      if (listing.status === "full" && stillValid && listing.available_quantity > 0) {
+        listing.status = "active";
+      }
+      listing.updated_at = now;
+    }
+
+    state.audit_logs.unshift({
+      id: `aud-${crypto.randomUUID().slice(0, 8)}`,
+      actor_id: claimer.id,
+      action: "claim.cancelled",
+      entity_type: "claim",
+      entity_id: claim.id,
+      metadata: { quantity: claim.quantity },
+      created_at: now,
+    });
+    return claim;
+  });
+}
+
+function enrichClaims(claims: Claim[]): EnrichedClaim[] {
+  const store = getStore();
+  const nowMs = Date.now();
+  return claims
+    .map((claim) => {
+      const listing = store.listings.find((l) => l.id === claim.listing_id);
+      if (!listing) return null;
+      const liveToken = store.pickup_tokens.find(
+        (t) =>
+          t.claim_id === claim.id &&
+          !t.used_at &&
+          !t.revoked_at &&
+          Date.parse(t.expires_at) > nowMs
+      );
+      return {
+        ...claim,
+        listing: {
+          id: listing.id,
+          food_name: listing.food_name,
+          unit: listing.unit,
+          food_type: listing.food_type,
+          allergens: listing.allergens,
+          allergen_status: listing.allergen_status,
+          pickup_address: listing.pickup_address,
+          area_label: listing.area_label,
+          collection_deadline: listing.collection_deadline,
+          food_expiry: listing.food_expiry,
+          donor_id: listing.donor_id,
+          donor_name: listing.donor_name,
+          donor_organisation: listing.donor_organisation,
+          status: listing.status,
+          location_verification_mode: listing.location_verification_mode,
+        },
+        has_live_token: Boolean(liveToken),
+        live_token_expires_at: liveToken?.expires_at ?? null,
+      };
+    })
+    .filter((c): c is EnrichedClaim => c !== null)
+    .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+}
+
+export function getClaimsForUser(user: DemoAccount): EnrichedClaim[] {
+  mutateStore((s) => expireDueRecords(s));
+  const store = getStore();
+  if (user.role === "claimer") {
+    return enrichClaims(store.claims.filter((c) => c.claimer_id === user.id));
+  }
+  const ownedListingIds = new Set(
+    store.listings.filter((l) => l.donor_id === user.id).map((l) => l.id)
+  );
+  return enrichClaims(
+    store.claims.filter((c) => ownedListingIds.has(c.listing_id))
+  );
+}
+
+export function getClaimForParticipant(
+  user: DemoAccount,
+  claimId: string
+): EnrichedClaim {
+  const all = getClaimsForUser(user);
+  const found = all.find((c) => c.id === claimId);
+  if (!found) {
+    throw new AppError("NOT_FOUND", 404, "Claim not found or access denied.");
+  }
+  return found;
+}
