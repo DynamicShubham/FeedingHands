@@ -1,0 +1,27 @@
+services:
+  - type: web
+    name: feeding-hand
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npm run build
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: 24.14.0
+      - key: NEXT_PUBLIC_SUPABASE_URL
+        sync: false
+      - key: NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false
+      - key: GROQ_MODEL
+        value: openai/gpt-oss-20b
+      - key: NEXT_PUBLIC_APP_URL
+        sync: false
+      - key: APP_DEFAULT_TIMEZONE
+        value: Asia/Kolkata
+      - key: PICKUP_TOKEN_TTL_MINUTES
+        value: "30"
